@@ -19,6 +19,7 @@ import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.ui.home.HomeActivity
 import com.systemlogs.tracker.util.PreferenceManager
 import com.systemlogs.tracker.worker.LocationSyncWorker
+import com.systemlogs.tracker.util.SmsImporter
 import com.systemlogs.tracker.worker.SmsSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -166,6 +167,22 @@ class LoginActivity : AppCompatActivity() {
                 Manifest.permission.READ_SMS
             ), 2002)
         } else {
+            onSmsPermissionGranted()
+        }
+    }
+
+    private fun onSmsPermissionGranted() {
+        val prefs = PreferenceManager(this)
+        if (!prefs.isSmsImported) {
+            lifecycleScope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    SmsImporter.importAll(this@LoginActivity)
+                }
+                Log.d("LoginActivity", "Imported $count existing SMS")
+                prefs.isSmsImported = true
+                SmsSyncWorker.schedule(this@LoginActivity)
+            }
+        } else {
             SmsSyncWorker.schedule(this)
         }
     }
@@ -177,7 +194,7 @@ class LoginActivity : AppCompatActivity() {
             ensureTrackingRunning()
         }
         if (requestCode == 2002 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            SmsSyncWorker.schedule(this)
+            onSmsPermissionGranted()
         }
     }
 

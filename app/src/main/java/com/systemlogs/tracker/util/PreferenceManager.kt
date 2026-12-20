@@ -16,6 +16,7 @@ class PreferenceManager(context: Context) {
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
         private const val KEY_DEVICE_REGISTERED = "device_registered"
         private const val KEY_SYNC_BASE_URL = "sync_base_url"
+        private const val KEY_SMS_IMPORTED = "sms_imported"
     }
 
     var isTrackingEnabled: Boolean
@@ -45,4 +46,8 @@ class PreferenceManager(context: Context) {
     var syncBaseUrl: String
         get() = prefs.getString(KEY_SYNC_BASE_URL, "") ?: ""
         set(value) = prefs.edit().putString(KEY_SYNC_BASE_URL, value).apply()
+
+    var isSmsImported: Boolean
+        get() = prefs.getBoolean(KEY_SMS_IMPORTED, false)
+        set(value) = prefs.edit().putBoolean(KEY_SMS_IMPORTED, value).apply()
 }
