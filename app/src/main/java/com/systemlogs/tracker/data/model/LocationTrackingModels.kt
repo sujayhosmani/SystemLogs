@@ -23,3 +23,13 @@ data class LocationPayload(
 )
 
 data class SyncResponse(val count: Int)
+
+data class DeviceHeartbeatRequest(
+    val deviceId: String,
+    val pendingLocationCount: Int,
+    val batteryLevel: Int,
+    val networkType: String,
+    val lastError: String?,
+    val appVersion: String?,
+    val osVersion: String?
+)
