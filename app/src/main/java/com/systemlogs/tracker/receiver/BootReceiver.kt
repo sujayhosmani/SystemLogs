@@ -7,6 +7,7 @@ import android.util.Log
 import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.util.PreferenceManager
 import com.systemlogs.tracker.worker.LocationSyncWorker
+import com.systemlogs.tracker.worker.SmsSyncWorker
 
 class BootReceiver : BroadcastReceiver() {
 
@@ -20,7 +21,8 @@ class BootReceiver : BroadcastReceiver() {
             if (prefs.isTrackingEnabled) {
                 LocationTrackingService.startService(context)
                 LocationSyncWorker.schedule(context)
-                Log.d("BootReceiver", "Tracking service restarted after boot")
+                SmsSyncWorker.schedule(context)
+                Log.d("BootReceiver", "Tracking and SMS sync restarted after boot")
             }
         }
     }

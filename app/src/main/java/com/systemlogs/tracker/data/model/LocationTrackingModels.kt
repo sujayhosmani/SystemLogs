@@ -27,6 +27,7 @@ data class SyncResponse(val count: Int)
 data class DeviceHeartbeatRequest(
     val deviceId: String,
     val pendingLocationCount: Int,
+    val pendingSmsCount: Int,
     val batteryLevel: Int,
     val networkType: String,
     val lastError: String?,

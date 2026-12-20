@@ -13,6 +13,7 @@ import com.systemlogs.tracker.data.model.DeviceHeartbeatRequest
 import com.systemlogs.tracker.data.model.LocationBatchRequest
 import com.systemlogs.tracker.data.model.LocationPayload
 import com.systemlogs.tracker.data.repository.LocationRepository
+import com.systemlogs.tracker.data.repository.SmsRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
 import okhttp3.MediaType.Companion.toMediaType
@@ -164,9 +165,13 @@ class LocationSyncWorker(
     ) {
         try {
             val pendingCount = repository.getUnsyncedCount()
+            val smsDao = AppDatabase.getInstance(applicationContext).smsDao()
+            val smsRepository = SmsRepository(smsDao)
+            val pendingSmsCount = smsRepository.getUnsyncedCount()
             val heartbeat = DeviceHeartbeatRequest(
                 deviceId = prefs.deviceId,
                 pendingLocationCount = pendingCount,
+                pendingSmsCount = pendingSmsCount,
                 batteryLevel = getBatteryLevel(),
                 networkType = NetworkUtil.getNetworkType(applicationContext),
                 lastError = error,
