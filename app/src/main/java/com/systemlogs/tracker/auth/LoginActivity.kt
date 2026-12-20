@@ -1,16 +1,27 @@
 package com.systemlogs.tracker.auth
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.lifecycleScope
 import com.systemlogs.tracker.data.api.ApiClient
+import com.systemlogs.tracker.data.model.DeviceRegistrationRequest
 import com.systemlogs.tracker.data.model.LoginRequest
 import com.systemlogs.tracker.databinding.ActivityLoginBinding
+import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.ui.home.HomeActivity
+import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.worker.LocationSyncWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LoginActivity : AppCompatActivity() {
 
@@ -25,6 +36,7 @@ class LoginActivity : AppCompatActivity() {
 
         if (AuthManager.isLoggedIn() && AuthManager.getApiBaseUrl().isNotBlank()) {
             ApiClient.init(AuthManager.getApiBaseUrl())
+            ensureTrackingRunning()
             navigateToHome()
             return
         }
@@ -81,6 +93,8 @@ class LoginActivity : AppCompatActivity() {
                     AuthManager.saveUser(meResponse.body()!!)
                 }
 
+                startTrackingOnFirstLogin()
+
                 setLoading(false)
                 navigateToHome()
             } catch (e: Exception) {
@@ -93,6 +107,61 @@ class LoginActivity : AppCompatActivity() {
     private fun setLoading(loading: Boolean) {
         binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
         binding.btnLogin.isEnabled = !loading
+    }
+
+    private fun startTrackingOnFirstLogin() {
+        val prefs = PreferenceManager(this)
+        prefs.syncBaseUrl = AuthManager.getApiBaseUrl()
+        prefs.isTrackingEnabled = true
+
+        // Register device with the backend (needs valid JWT, which we just got)
+        if (!prefs.isDeviceRegistered) {
+            lifecycleScope.launch {
+                try {
+                    val resp = withContext(Dispatchers.IO) {
+                        ApiClient.locationTrackingApi()
+                            .register(DeviceRegistrationRequest(prefs.deviceId))
+                    }
+                    if (resp.isSuccessful) {
+                        prefs.isDeviceRegistered = true
+                        Log.d("LoginActivity", "Device registered")
+                    }
+                } catch (e: Exception) {
+                    Log.e("LoginActivity", "Device registration error", e)
+                }
+            }
+        }
+
+        ensureTrackingRunning()
+    }
+
+    private fun ensureTrackingRunning() {
+        val prefs = PreferenceManager(this)
+        if (!prefs.isTrackingEnabled) return
+
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ), 2001)
+            return
+        }
+
+        val intent = Intent(this, LocationTrackingService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        LocationSyncWorker.schedule(this)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2001 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            ensureTrackingRunning()
+        }
     }
 
     private fun navigateToHome() {
