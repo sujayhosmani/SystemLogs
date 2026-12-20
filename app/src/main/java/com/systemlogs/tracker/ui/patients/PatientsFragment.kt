@@ -56,7 +56,7 @@ class PatientsFragment : Fragment() {
         val slug = AuthManager.getSelectedClinicSlug()
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val response = ApiClient.patientApi().list(slug, search = search, pageSize = 50)
+                val response = ApiClient.patientApi().list(slug, search = search, take = 50)
                 if (response.isSuccessful) {
                     val result = response.body()
                     patients.clear()

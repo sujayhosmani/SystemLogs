@@ -50,7 +50,7 @@ class PatientDetailActivity : AppCompatActivity() {
         binding.tvEmail.text = p.email ?: "—"
         binding.tvDob.text = p.dateOfBirth ?: "—"
         binding.tvBloodGroup.text = p.bloodGroup ?: "—"
-        binding.tvAddress.text = p.address ?: "—"
+        binding.tvAddress.text = p.addressLine ?: "—"
         binding.tvAllergies.text = p.allergies ?: "None"
 
         binding.contentLayout.visibility = View.VISIBLE
