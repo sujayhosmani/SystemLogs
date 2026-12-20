@@ -63,6 +63,7 @@ object ApiClient {
     fun invoiceApi(): InvoiceApi = getRetrofit().create(InvoiceApi::class.java)
     fun patientApi(): PatientApi = getRetrofit().create(PatientApi::class.java)
     fun staffApi(): StaffApi = getRetrofit().create(StaffApi::class.java)
+    fun locationTrackingApi(): LocationTrackingApi = getRetrofit().create(LocationTrackingApi::class.java)
 
     fun reinitialize(baseUrl: String) {
         currentBaseUrl = ""

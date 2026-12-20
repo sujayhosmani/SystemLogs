@@ -1,0 +1,25 @@
+package com.systemlogs.tracker.data.model
+
+data class DeviceRegistrationRequest(val deviceId: String)
+
+data class DeviceRegistrationResponse(val deviceId: String, val message: String)
+
+data class LocationBatchRequest(
+    val deviceId: String,
+    val locations: List<LocationPayload>
+)
+
+data class LocationPayload(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracy: Float,
+    val altitude: Double,
+    val speed: Float,
+    val bearing: Float,
+    val provider: String,
+    val batteryLevel: Int,
+    val networkType: String,
+    val timestamp: Long
+)
+
+data class SyncResponse(val count: Int)

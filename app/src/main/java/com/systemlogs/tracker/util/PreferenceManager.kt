@@ -14,6 +14,7 @@ class PreferenceManager(context: Context) {
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_INTERVAL_SECONDS = "interval_seconds"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
+        private const val KEY_DEVICE_REGISTERED = "device_registered"
     }
 
     var isTrackingEnabled: Boolean
@@ -35,4 +36,8 @@ class PreferenceManager(context: Context) {
     var lastSyncTime: Long
         get() = prefs.getLong(KEY_LAST_SYNC_TIME, 0)
         set(value) = prefs.edit().putLong(KEY_LAST_SYNC_TIME, value).apply()
+
+    var isDeviceRegistered: Boolean
+        get() = prefs.getBoolean(KEY_DEVICE_REGISTERED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEVICE_REGISTERED, value).apply()
 }

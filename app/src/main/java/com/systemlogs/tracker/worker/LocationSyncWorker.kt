@@ -3,15 +3,14 @@ package com.systemlogs.tracker.worker
 import android.content.Context
 import android.util.Log
 import androidx.work.*
-import com.google.gson.Gson
+import com.systemlogs.tracker.auth.AuthManager
+import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.data.db.AppDatabase
+import com.systemlogs.tracker.data.model.LocationBatchRequest
+import com.systemlogs.tracker.data.model.LocationPayload
 import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 class LocationSyncWorker(
@@ -64,10 +63,10 @@ class LocationSyncWorker(
 
     override suspend fun doWork(): Result {
         val prefs = PreferenceManager(applicationContext)
-        val serverUrl = prefs.serverUrl
 
-        if (serverUrl.isBlank()) {
-            Log.d(TAG, "No server URL configured, skipping sync")
+        val baseUrl = AuthManager.getApiBaseUrl()
+        if (baseUrl.isBlank()) {
+            Log.d(TAG, "No API base URL configured, skipping sync")
             return Result.success()
         }
 
@@ -75,6 +74,8 @@ class LocationSyncWorker(
             Log.d(TAG, "Network unavailable, retrying later")
             return Result.retry()
         }
+
+        ApiClient.init(baseUrl)
 
         val dao = AppDatabase.getInstance(applicationContext).locationDao()
         val repository = LocationRepository(dao)
@@ -85,31 +86,32 @@ class LocationSyncWorker(
                 val unsyncedLocations = repository.getUnsyncedLocations(100)
                 if (unsyncedLocations.isEmpty()) break
 
-                val payload = mapOf(
-                    "deviceId" to prefs.deviceId,
-                    "locations" to unsyncedLocations
+                val payload = LocationBatchRequest(
+                    deviceId = prefs.deviceId,
+                    locations = unsyncedLocations.map { loc ->
+                        LocationPayload(
+                            latitude = loc.latitude,
+                            longitude = loc.longitude,
+                            accuracy = loc.accuracy,
+                            altitude = loc.altitude,
+                            speed = loc.speed,
+                            bearing = loc.bearing,
+                            provider = loc.provider,
+                            batteryLevel = loc.batteryLevel,
+                            networkType = loc.networkType,
+                            timestamp = loc.timestamp
+                        )
+                    }
                 )
-                val json = Gson().toJson(payload)
 
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(30, TimeUnit.SECONDS)
-                    .writeTimeout(30, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
-                    .build()
-
-                val request = Request.Builder()
-                    .url(serverUrl)
-                    .post(json.toRequestBody("application/json".toMediaType()))
-                    .build()
-
-                val response = client.newCall(request).execute()
+                val response = ApiClient.locationTrackingApi().syncLocations(payload)
                 if (response.isSuccessful) {
                     val ids = unsyncedLocations.map { it.id }
                     repository.markAsSynced(ids)
                     totalSynced += ids.size
                     Log.d(TAG, "Synced ${ids.size} locations")
                 } else {
-                    Log.e(TAG, "Sync failed: ${response.code}")
+                    Log.e(TAG, "Sync failed: ${response.code()}")
                     return Result.retry()
                 }
             }

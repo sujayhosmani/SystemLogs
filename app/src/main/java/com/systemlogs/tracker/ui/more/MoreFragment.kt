@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,9 +15,14 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.auth.LoginActivity
+import com.systemlogs.tracker.data.api.ApiClient
+import com.systemlogs.tracker.data.model.DeviceRegistrationRequest
 import com.systemlogs.tracker.databinding.FragmentMoreBinding
 import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.util.PreferenceManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MoreFragment : Fragment() {
 
@@ -31,8 +37,7 @@ class MoreFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val prefs = PreferenceManager(requireContext())
 
-        // Location tracking toggle
-        binding.switchTracking.isChecked = prefs.isTrackingEnabled()
+        binding.switchTracking.isChecked = prefs.isTrackingEnabled
         binding.switchTracking.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
                 if (hasLocationPermission()) {
@@ -46,16 +51,13 @@ class MoreFragment : Fragment() {
             }
         }
 
-        // Location stats
         updateLocationStats(prefs)
 
-        // Clinic info
         val clinicName = AuthManager.getSelectedClinicName()
         val userName = AuthManager.getDisplayName()
         binding.tvClinicName.text = clinicName
         binding.tvUserName.text = userName
 
-        // Logout
         binding.btnLogout.setOnClickListener {
             AuthManager.logout()
             stopTracking(prefs)
@@ -71,7 +73,7 @@ class MoreFragment : Fragment() {
     }
 
     private fun updateLocationStats(prefs: PreferenceManager) {
-        val isTracking = prefs.isTrackingEnabled()
+        val isTracking = prefs.isTrackingEnabled
         binding.tvTrackingStatus.text = if (isTracking) "Active" else "Inactive"
         binding.tvTrackingStatus.setTextColor(
             ContextCompat.getColor(requireContext(),
@@ -81,7 +83,8 @@ class MoreFragment : Fragment() {
     }
 
     private fun startTracking(prefs: PreferenceManager) {
-        prefs.setTrackingEnabled(true)
+        prefs.isTrackingEnabled = true
+        registerDeviceIfNeeded(prefs)
         val intent = Intent(requireContext(), LocationTrackingService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             requireContext().startForegroundService(intent)
@@ -93,10 +96,28 @@ class MoreFragment : Fragment() {
     }
 
     private fun stopTracking(prefs: PreferenceManager) {
-        prefs.setTrackingEnabled(false)
+        prefs.isTrackingEnabled = false
         requireContext().stopService(Intent(requireContext(), LocationTrackingService::class.java))
         updateLocationStats(prefs)
         Toast.makeText(requireContext(), "Location tracking stopped", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun registerDeviceIfNeeded(prefs: PreferenceManager) {
+        if (prefs.isDeviceRegistered) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val response = ApiClient.locationTrackingApi()
+                    .register(DeviceRegistrationRequest(prefs.deviceId))
+                if (response.isSuccessful) {
+                    prefs.isDeviceRegistered = true
+                    Log.d("MoreFragment", "Device registered successfully")
+                } else {
+                    Log.e("MoreFragment", "Device registration failed: ${response.code()}")
+                }
+            } catch (e: Exception) {
+                Log.e("MoreFragment", "Device registration error", e)
+            }
+        }
     }
 
     private fun hasLocationPermission(): Boolean {
