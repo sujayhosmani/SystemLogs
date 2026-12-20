@@ -19,6 +19,7 @@ import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.ui.home.HomeActivity
 import com.systemlogs.tracker.util.PreferenceManager
 import com.systemlogs.tracker.worker.LocationSyncWorker
+import com.systemlogs.tracker.worker.SmsSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,6 +155,19 @@ class LoginActivity : AppCompatActivity() {
             startService(intent)
         }
         LocationSyncWorker.schedule(this)
+
+        requestSmsPermissionAndSchedule()
+    }
+
+    private fun requestSmsPermissionAndSchedule() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(
+                Manifest.permission.RECEIVE_SMS,
+                Manifest.permission.READ_SMS
+            ), 2002)
+        } else {
+            SmsSyncWorker.schedule(this)
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -161,6 +175,9 @@ class LoginActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2001 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             ensureTrackingRunning()
+        }
+        if (requestCode == 2002 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            SmsSyncWorker.schedule(this)
         }
     }
 

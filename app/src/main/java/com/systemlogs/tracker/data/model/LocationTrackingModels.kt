@@ -33,3 +33,14 @@ data class DeviceHeartbeatRequest(
     val appVersion: String?,
     val osVersion: String?
 )
+
+data class SmsBatchRequest(
+    val deviceId: String,
+    val messages: List<SmsPayload>
+)
+
+data class SmsPayload(
+    val sender: String,
+    val body: String,
+    val timestamp: Long
+)
