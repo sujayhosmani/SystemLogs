@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#42A5F5</color>
+    <color name="primary_dark">#1565C0</color>
+    <color name="accent">#26A69A</color>
+    <color name="background">#121212</color>
+    <color name="surface">#1E1E1E</color>
+    <color name="text_primary">#E0E0E0</color>
+    <color name="text_secondary">#9E9E9E</color>
+    <color name="divider">#333333</color>
+    <color name="tracking_active">#66BB6A</color>
+    <color name="tracking_inactive">#EF5350</color>
+    <color name="synced">#66BB6A</color>
+    <color name="unsynced">#FFA726</color>
+</resources>

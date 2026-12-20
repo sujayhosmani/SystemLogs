@@ -1,0 +1,38 @@
+package com.systemlogs.tracker.util
+
+import android.content.Context
+import android.content.SharedPreferences
+
+class PreferenceManager(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("systemlogs_prefs", Context.MODE_PRIVATE)
+
+    companion object {
+        private const val KEY_TRACKING_ENABLED = "tracking_enabled"
+        private const val KEY_SERVER_URL = "server_url"
+        private const val KEY_DEVICE_ID = "device_id"
+        private const val KEY_INTERVAL_SECONDS = "interval_seconds"
+        private const val KEY_LAST_SYNC_TIME = "last_sync_time"
+    }
+
+    var isTrackingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TRACKING_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_TRACKING_ENABLED, value).apply()
+
+    var serverUrl: String
+        get() = prefs.getString(KEY_SERVER_URL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SERVER_URL, value).apply()
+
+    var deviceId: String
+        get() = prefs.getString(KEY_DEVICE_ID, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_DEVICE_ID, value).apply()
+
+    var intervalSeconds: Int
+        get() = prefs.getInt(KEY_INTERVAL_SECONDS, 30)
+        set(value) = prefs.edit().putInt(KEY_INTERVAL_SECONDS, value).apply()
+
+    var lastSyncTime: Long
+        get() = prefs.getLong(KEY_LAST_SYNC_TIME, 0)
+        set(value) = prefs.edit().putLong(KEY_LAST_SYNC_TIME, value).apply()
+}
