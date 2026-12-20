@@ -43,23 +43,14 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
-        val savedUrl = AuthManager.getApiBaseUrl()
-        if (savedUrl.isNotBlank()) {
-            binding.editServerUrl.setText(savedUrl)
-        }
-
         binding.btnLogin.setOnClickListener { attemptLogin() }
     }
 
     private fun attemptLogin() {
-        val serverUrl = binding.editServerUrl.text.toString().trim()
+        val serverUrl = AuthManager.getApiBaseUrl()
         val identifier = binding.editIdentifier.text.toString().trim()
         val password = binding.editPassword.text.toString()
 
-        if (serverUrl.isBlank()) {
-            binding.layoutServerUrl.error = "Server URL required"
-            return
-        }
         if (identifier.isBlank()) {
             binding.layoutIdentifier.error = "Email or phone required"
             return
@@ -69,7 +60,6 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
-        binding.layoutServerUrl.error = null
         binding.layoutIdentifier.error = null
         binding.layoutPassword.error = null
 

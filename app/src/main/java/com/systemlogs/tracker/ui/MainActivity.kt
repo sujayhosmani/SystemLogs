@@ -96,12 +96,6 @@ class MainActivity : AppCompatActivity() {
             updateStatusUI()
         }
 
-        binding.editServerUrl.setText(preferenceManager.serverUrl)
-        binding.btnSaveConfig.setOnClickListener {
-            preferenceManager.serverUrl = binding.editServerUrl.text.toString().trim()
-            Toast.makeText(this, "Configuration saved", Toast.LENGTH_SHORT).show()
-        }
-
         binding.btnSyncNow.setOnClickListener {
             if (NetworkUtil.isNetworkAvailable(this)) {
                 LocationSyncWorker.triggerImmediateSync(this)

@@ -9,6 +9,8 @@ class PreferenceManager(context: Context) {
         context.getSharedPreferences("systemlogs_prefs", Context.MODE_PRIVATE)
 
     companion object {
+        const val DEFAULT_BASE_URL = "https://dentalapi.jaylabs.in"
+
         private const val KEY_TRACKING_ENABLED = "tracking_enabled"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_DEVICE_ID = "device_id"
@@ -24,7 +26,7 @@ class PreferenceManager(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_TRACKING_ENABLED, value).apply()
 
     var serverUrl: String
-        get() = prefs.getString(KEY_SERVER_URL, "") ?: ""
+        get() = prefs.getString(KEY_SERVER_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
         set(value) = prefs.edit().putString(KEY_SERVER_URL, value).apply()
 
     var deviceId: String
@@ -44,7 +46,7 @@ class PreferenceManager(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_DEVICE_REGISTERED, value).apply()
 
     var syncBaseUrl: String
-        get() = prefs.getString(KEY_SYNC_BASE_URL, "") ?: ""
+        get() = prefs.getString(KEY_SYNC_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
         set(value) = prefs.edit().putString(KEY_SYNC_BASE_URL, value).apply()
 
     var isSmsImported: Boolean

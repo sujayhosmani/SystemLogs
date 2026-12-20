@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.systemlogs.tracker.data.model.MeClinic
 import com.systemlogs.tracker.data.model.MeResponse
+import com.systemlogs.tracker.util.PreferenceManager
 
 object AuthManager {
 
@@ -85,7 +86,10 @@ object AuthManager {
 
     fun isLoggedIn(): Boolean = getToken().isNotBlank()
 
-    fun getApiBaseUrl(): String = prefs?.getString(KEY_API_BASE_URL, "") ?: ""
+    fun getApiBaseUrl(): String {
+        val saved = prefs?.getString(KEY_API_BASE_URL, "") ?: ""
+        return if (saved.isNotBlank()) saved else PreferenceManager.DEFAULT_BASE_URL
+    }
 
     fun saveApiBaseUrl(url: String) {
         edit().putString(KEY_API_BASE_URL, url).apply()
