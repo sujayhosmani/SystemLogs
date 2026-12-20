@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#42A5F5</color>
-    <color name="primary_dark">#1565C0</color>
-    <color name="accent">#26A69A</color>
+    <color name="primary">#4DB6AC</color>
+    <color name="primary_dark">#00897B</color>
+    <color name="accent">#80CBC4</color>
     <color name="background">#121212</color>
     <color name="surface">#1E1E1E</color>
     <color name="text_primary">#E0E0E0</color>

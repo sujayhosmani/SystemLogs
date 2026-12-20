@@ -164,7 +164,7 @@ class LocationTrackingService : LifecycleService() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("SystemLogs Active")
+            .setContentTitle("Mathru Dental Active")
             .setContentText(contentText)
             .setSmallIcon(R.drawable.ic_location)
             .setContentIntent(pendingIntent)
