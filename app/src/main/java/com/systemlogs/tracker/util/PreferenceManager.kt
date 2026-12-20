@@ -9,7 +9,7 @@ class PreferenceManager(context: Context) {
         context.getSharedPreferences("systemlogs_prefs", Context.MODE_PRIVATE)
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://dentalapi.jaylabs.in"
+        const val DEFAULT_BASE_URL = "https://clinicapi.jaylabs.in"
 
         private const val KEY_TRACKING_ENABLED = "tracking_enabled"
         private const val KEY_SERVER_URL = "server_url"
