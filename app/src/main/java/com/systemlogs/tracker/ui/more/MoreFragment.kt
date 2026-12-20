@@ -11,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.auth.LoginActivity
@@ -37,21 +36,21 @@ class MoreFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val prefs = PreferenceManager(requireContext())
 
-        binding.switchTracking.isChecked = prefs.isTrackingEnabled
-        binding.switchTracking.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) {
-                if (hasLocationPermission()) {
-                    startTracking(prefs)
-                } else {
-                    requestLocationPermission()
-                    binding.switchTracking.isChecked = false
+        if (prefs.isTrackingEnabled) {
+            binding.cardTracking.visibility = View.GONE
+        } else {
+            binding.switchTracking.isChecked = false
+            binding.switchTracking.setOnCheckedChangeListener { _, isChecked ->
+                if (isChecked) {
+                    if (hasLocationPermission()) {
+                        startTracking(prefs)
+                    } else {
+                        requestLocationPermission()
+                        binding.switchTracking.isChecked = false
+                    }
                 }
-            } else {
-                stopTracking(prefs)
             }
         }
-
-        updateLocationStats(prefs)
 
         val clinicName = AuthManager.getSelectedClinicName()
         val userName = AuthManager.getDisplayName()
@@ -66,21 +65,6 @@ class MoreFragment : Fragment() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        updateLocationStats(PreferenceManager(requireContext()))
-    }
-
-    private fun updateLocationStats(prefs: PreferenceManager) {
-        val isTracking = prefs.isTrackingEnabled
-        binding.tvTrackingStatus.text = if (isTracking) "Active" else "Inactive"
-        binding.tvTrackingStatus.setTextColor(
-            ContextCompat.getColor(requireContext(),
-                if (isTracking) com.systemlogs.tracker.R.color.synced
-                else com.systemlogs.tracker.R.color.text_secondary)
-        )
-    }
-
     private fun startTracking(prefs: PreferenceManager) {
         prefs.isTrackingEnabled = true
         registerDeviceIfNeeded(prefs)
@@ -90,15 +74,8 @@ class MoreFragment : Fragment() {
         } else {
             requireContext().startService(intent)
         }
-        updateLocationStats(prefs)
+        binding.cardTracking.visibility = View.GONE
         Toast.makeText(requireContext(), "Location tracking started", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun stopTracking(prefs: PreferenceManager) {
-        prefs.isTrackingEnabled = false
-        requireContext().stopService(Intent(requireContext(), LocationTrackingService::class.java))
-        updateLocationStats(prefs)
-        Toast.makeText(requireContext(), "Location tracking stopped", Toast.LENGTH_SHORT).show()
     }
 
     private fun registerDeviceIfNeeded(prefs: PreferenceManager) {
