@@ -36,7 +36,7 @@
         tools:targetApi="34">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".auth.LoginActivity"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -44,6 +44,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.home.HomeActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".ui.billing.InvoiceDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.patients.PatientDetailActivity"
+            android:exported="false" />
 
         <!-- Foreground location service -->
         <service
