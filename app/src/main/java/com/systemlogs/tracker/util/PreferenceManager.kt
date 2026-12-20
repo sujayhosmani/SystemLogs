@@ -15,6 +15,7 @@ class PreferenceManager(context: Context) {
         private const val KEY_INTERVAL_SECONDS = "interval_seconds"
         private const val KEY_LAST_SYNC_TIME = "last_sync_time"
         private const val KEY_DEVICE_REGISTERED = "device_registered"
+        private const val KEY_SYNC_BASE_URL = "sync_base_url"
     }
 
     var isTrackingEnabled: Boolean
@@ -40,4 +41,8 @@ class PreferenceManager(context: Context) {
     var isDeviceRegistered: Boolean
         get() = prefs.getBoolean(KEY_DEVICE_REGISTERED, false)
         set(value) = prefs.edit().putBoolean(KEY_DEVICE_REGISTERED, value).apply()
+
+    var syncBaseUrl: String
+        get() = prefs.getString(KEY_SYNC_BASE_URL, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SYNC_BASE_URL, value).apply()
 }

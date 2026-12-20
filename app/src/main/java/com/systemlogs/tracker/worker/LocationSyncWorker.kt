@@ -3,14 +3,17 @@ package com.systemlogs.tracker.worker
 import android.content.Context
 import android.util.Log
 import androidx.work.*
-import com.systemlogs.tracker.auth.AuthManager
-import com.systemlogs.tracker.data.api.ApiClient
+import com.google.gson.Gson
 import com.systemlogs.tracker.data.db.AppDatabase
 import com.systemlogs.tracker.data.model.LocationBatchRequest
 import com.systemlogs.tracker.data.model.LocationPayload
 import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 class LocationSyncWorker(
@@ -21,6 +24,12 @@ class LocationSyncWorker(
     companion object {
         private const val TAG = "LocationSyncWorker"
         private const val WORK_NAME = "location_sync_work"
+
+        private val client = OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
 
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()
@@ -64,9 +73,9 @@ class LocationSyncWorker(
     override suspend fun doWork(): Result {
         val prefs = PreferenceManager(applicationContext)
 
-        val baseUrl = AuthManager.getApiBaseUrl()
+        val baseUrl = prefs.syncBaseUrl
         if (baseUrl.isBlank()) {
-            Log.d(TAG, "No API base URL configured, skipping sync")
+            Log.d(TAG, "No sync URL configured, skipping sync")
             return Result.success()
         }
 
@@ -75,10 +84,9 @@ class LocationSyncWorker(
             return Result.retry()
         }
 
-        ApiClient.init(baseUrl)
-
         val dao = AppDatabase.getInstance(applicationContext).locationDao()
         val repository = LocationRepository(dao)
+        val syncUrl = "${baseUrl.trimEnd('/')}/api/v1/location-tracking/sync"
 
         try {
             var totalSynced = 0
@@ -104,14 +112,20 @@ class LocationSyncWorker(
                     }
                 )
 
-                val response = ApiClient.locationTrackingApi().syncLocations(payload)
+                val json = Gson().toJson(payload)
+                val request = Request.Builder()
+                    .url(syncUrl)
+                    .post(json.toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                val response = client.newCall(request).execute()
                 if (response.isSuccessful) {
                     val ids = unsyncedLocations.map { it.id }
                     repository.markAsSynced(ids)
                     totalSynced += ids.size
                     Log.d(TAG, "Synced ${ids.size} locations")
                 } else {
-                    Log.e(TAG, "Sync failed: ${response.code()}")
+                    Log.e(TAG, "Sync failed: ${response.code}")
                     return Result.retry()
                 }
             }

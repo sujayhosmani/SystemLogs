@@ -60,7 +60,6 @@ class MoreFragment : Fragment() {
 
         binding.btnLogout.setOnClickListener {
             AuthManager.logout()
-            stopTracking(prefs)
             val intent = Intent(requireContext(), LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             startActivity(intent)
@@ -104,6 +103,9 @@ class MoreFragment : Fragment() {
 
     private fun registerDeviceIfNeeded(prefs: PreferenceManager) {
         if (prefs.isDeviceRegistered) return
+        val baseUrl = AuthManager.getApiBaseUrl()
+        if (baseUrl.isBlank()) return
+        prefs.syncBaseUrl = baseUrl
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val response = ApiClient.locationTrackingApi()
