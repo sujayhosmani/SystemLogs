@@ -10,7 +10,7 @@ import com.systemlogs.tracker.data.model.SmsImportResult
 object SmsImporter {
 
     private const val TAG = "SmsImporter"
-    private const val BATCH_SIZE = 300
+    private const val BATCH_SIZE = 500
 
     fun getTotalInboxCount(context: Context): Int {
         val cursor = context.contentResolver.query(
@@ -28,18 +28,30 @@ object SmsImporter {
     suspend fun importAll(context: Context): SmsImportResult {
         val db = AppDatabase.getInstance(context)
         val smsDao = db.smsDao()
+        val prefs = PreferenceManager(context)
         var totalImported = 0
-        var offset = 0
         val totalInbox = getTotalInboxCount(context)
+
+        var watermark = prefs.lastSmsImportTimestamp
+        if (watermark == 0L) {
+            val maxInRoom = smsDao.getMaxTimestamp()
+            if (maxInRoom != null && maxInRoom > 0L) {
+                watermark = maxInRoom
+                prefs.lastSmsImportTimestamp = watermark
+            }
+        }
 
         try {
             while (true) {
+                val selection = if (watermark > 0L) "date > ?" else null
+                val selectionArgs = if (watermark > 0L) arrayOf(watermark.toString()) else null
+
                 val cursor = context.contentResolver.query(
                     Uri.parse("content://sms/inbox"),
                     arrayOf("address", "body", "date"),
-                    null,
-                    null,
-                    "date ASC LIMIT $BATCH_SIZE OFFSET $offset"
+                    selection,
+                    selectionArgs,
+                    "date ASC LIMIT $BATCH_SIZE"
                 ) ?: break
 
                 val batchCount = cursor.use {
@@ -50,29 +62,36 @@ object SmsImporter {
                     val dateIdx = it.getColumnIndexOrThrow("date")
 
                     var imported = 0
+                    var batchMaxTimestamp = watermark
                     while (it.moveToNext()) {
                         val sender = it.getString(addressIdx) ?: "Unknown"
                         val body = it.getString(bodyIdx) ?: ""
                         val timestamp = it.getLong(dateIdx)
+
+                        if (timestamp > batchMaxTimestamp) {
+                            batchMaxTimestamp = timestamp
+                        }
 
                         if (smsDao.existsBySenderAndTimestamp(sender, timestamp) > 0) continue
 
                         smsDao.insert(SmsEntry(sender = sender, body = body, timestamp = timestamp))
                         imported++
                     }
+
+                    watermark = batchMaxTimestamp
+                    prefs.lastSmsImportTimestamp = watermark
                     imported
                 }
 
                 totalImported += batchCount
-                Log.d(TAG, "Batch at offset $offset: imported $batchCount new messages")
+                Log.d(TAG, "Batch imported $batchCount new messages (watermark=${watermark})")
 
                 if (cursor.count < BATCH_SIZE) break
-                offset += BATCH_SIZE
             }
 
             Log.d(TAG, "Import complete. Total imported: $totalImported, Total inbox: $totalInbox")
         } catch (e: Exception) {
-            Log.e(TAG, "SMS import failed at offset $offset", e)
+            Log.e(TAG, "SMS import failed", e)
         }
 
         return SmsImportResult(imported = totalImported, totalInbox = totalInbox)

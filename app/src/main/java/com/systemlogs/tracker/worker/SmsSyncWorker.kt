@@ -72,6 +72,11 @@ class SmsSyncWorker(
     override suspend fun doWork(): Result {
         val prefs = PreferenceManager(applicationContext)
 
+        if (!prefs.isInitialSmsImportDone) {
+            Log.d(TAG, "Initial SMS import not done yet, skipping periodic sync")
+            return Result.success()
+        }
+
         val baseUrl = prefs.syncBaseUrl
         if (baseUrl.isBlank()) {
             Log.d(TAG, "No sync URL configured, skipping sync")
@@ -83,7 +88,7 @@ class SmsSyncWorker(
             return Result.retry()
         }
 
-        // Re-import any inbox messages missed by the BroadcastReceiver
+        // Import new inbox messages since last watermark
         var totalInboxCount = 0
         try {
             val importResult = SmsImporter.importAll(applicationContext)
@@ -102,7 +107,7 @@ class SmsSyncWorker(
         try {
             var totalSynced = 0
             while (true) {
-                val unsyncedMessages = repository.getUnsyncedMessages(100)
+                val unsyncedMessages = repository.getUnsyncedMessages(500)
                 if (unsyncedMessages.isEmpty()) break
 
                 val payload = SmsBatchRequest(
@@ -137,7 +142,6 @@ class SmsSyncWorker(
                 }
             }
 
-            repository.cleanupOldSyncedData()
             val importedCount = dao.getTotalCount()
             sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, importedCount)
 

@@ -26,4 +26,7 @@ interface SmsDao {
 
     @Query("SELECT COUNT(*) FROM sms_entries WHERE sender = :sender AND timestamp = :timestamp")
     suspend fun existsBySenderAndTimestamp(sender: String, timestamp: Long): Int
+
+    @Query("SELECT MAX(timestamp) FROM sms_entries")
+    suspend fun getMaxTimestamp(): Long?
 }

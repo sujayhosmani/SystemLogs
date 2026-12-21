@@ -23,7 +23,7 @@ import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.ui.home.HomeActivity
 import com.systemlogs.tracker.util.PreferenceManager
 import com.systemlogs.tracker.worker.LocationSyncWorker
-import com.systemlogs.tracker.util.SmsImporter
+import com.systemlogs.tracker.worker.SmsInitialImportWorker
 import com.systemlogs.tracker.worker.SmsSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -210,20 +210,10 @@ class LoginActivity : AppCompatActivity() {
             LocationSyncWorker.schedule(this)
         }
 
-        // Import SMS and schedule sync if permission granted
+        // Schedule SMS workers if permission granted
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
-            if (!prefs.isSmsImported) {
-                lifecycleScope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        SmsImporter.importAll(this@LoginActivity)
-                    }
-                    Log.d("LoginActivity", "Imported ${result.imported} existing SMS")
-                    prefs.isSmsImported = true
-                    SmsSyncWorker.schedule(this@LoginActivity)
-                }
-            } else {
-                SmsSyncWorker.schedule(this)
-            }
+            SmsInitialImportWorker.schedule(this)
+            SmsSyncWorker.schedule(this)
         }
     }
 

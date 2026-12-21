@@ -6,6 +6,7 @@ import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.util.PreferenceManager
 import com.systemlogs.tracker.worker.LocationSyncWorker
+import com.systemlogs.tracker.worker.SmsInitialImportWorker
 import com.systemlogs.tracker.worker.SmsSyncWorker
 import java.util.UUID
 
@@ -27,6 +28,7 @@ class SystemLogsApp : Application() {
         }
 
         LocationSyncWorker.schedule(this)
+        SmsInitialImportWorker.schedule(this)
         SmsSyncWorker.schedule(this)
     }
 }
