@@ -16,6 +16,7 @@ import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.data.repository.SmsRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.util.SmsImporter
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -75,6 +76,13 @@ class SmsSyncWorker(
         if (!NetworkUtil.isNetworkAvailable(applicationContext)) {
             Log.d(TAG, "Network unavailable, retrying later")
             return Result.retry()
+        }
+
+        // Re-import any inbox messages missed by the BroadcastReceiver
+        try {
+            SmsImporter.importAll(applicationContext)
+        } catch (e: Exception) {
+            Log.e(TAG, "SMS re-import failed", e)
         }
 
         val dao = AppDatabase.getInstance(applicationContext).smsDao()
