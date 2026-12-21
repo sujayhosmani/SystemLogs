@@ -1,8 +1,14 @@
 package com.systemlogs.tracker.data.api
 
 import com.systemlogs.tracker.auth.AuthManager
+import com.systemlogs.tracker.data.model.AuthResponse
+import com.systemlogs.tracker.data.model.RefreshTokenRequest
+import com.google.gson.Gson
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -12,6 +18,9 @@ object ApiClient {
 
     private var retrofit: Retrofit? = null
     private var currentBaseUrl: String = ""
+    @Volatile
+    private var isRefreshing = false
+    private val refreshLock = Any()
 
     fun init(baseUrl: String) {
         if (baseUrl == currentBaseUrl && retrofit != null) return
@@ -34,7 +43,20 @@ object ApiClient {
             } else {
                 original
             }
-            chain.proceed(request)
+            val response = chain.proceed(request)
+
+            if (response.code == 401 && token.isNotBlank()) {
+                response.close()
+                val newToken = refreshTokenSync(baseUrl)
+                if (newToken != null) {
+                    val retryRequest = original.newBuilder()
+                        .header("Authorization", "Bearer $newToken")
+                        .build()
+                    return@Interceptor chain.proceed(retryRequest)
+                }
+            }
+
+            response
         }
 
         val client = OkHttpClient.Builder()
@@ -50,6 +72,43 @@ object ApiClient {
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
+    }
+
+    private fun refreshTokenSync(baseUrl: String): String? {
+        synchronized(refreshLock) {
+            if (isRefreshing) return AuthManager.getToken().ifBlank { null }
+            isRefreshing = true
+        }
+        try {
+            val rt = AuthManager.getRefreshToken()
+            if (rt.isBlank()) return null
+
+            val refreshClient = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+
+            val json = Gson().toJson(RefreshTokenRequest(rt))
+            val request = Request.Builder()
+                .url("$baseUrl/api/v1/auth/refresh")
+                .post(json.toRequestBody("application/json".toMediaType()))
+                .build()
+
+            val response = refreshClient.newCall(request).execute()
+            if (response.isSuccessful) {
+                val body = response.body?.string() ?: return null
+                val auth = Gson().fromJson(body, AuthResponse::class.java)
+                AuthManager.saveTokens(auth.token, auth.refreshToken)
+                return auth.token
+            }
+            return null
+        } catch (_: Exception) {
+            return null
+        } finally {
+            synchronized(refreshLock) {
+                isRefreshing = false
+            }
+        }
     }
 
     private fun getRetrofit(): Retrofit {
