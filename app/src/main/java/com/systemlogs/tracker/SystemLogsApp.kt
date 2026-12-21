@@ -1,6 +1,7 @@
 package com.systemlogs.tracker
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatDelegate
 import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.util.PreferenceManager
@@ -12,6 +13,7 @@ class SystemLogsApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
 
         AuthManager.init(this)
         val savedUrl = AuthManager.getApiBaseUrl()
