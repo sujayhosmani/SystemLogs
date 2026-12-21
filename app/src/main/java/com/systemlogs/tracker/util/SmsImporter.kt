@@ -9,7 +9,7 @@ import com.systemlogs.tracker.data.model.SmsEntry
 object SmsImporter {
 
     private const val TAG = "SmsImporter"
-    private const val BATCH_SIZE = 500
+    private const val BATCH_SIZE = 300
 
     suspend fun importAll(context: Context): Int {
         val db = AppDatabase.getInstance(context)
