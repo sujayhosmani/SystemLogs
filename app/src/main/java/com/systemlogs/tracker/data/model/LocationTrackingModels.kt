@@ -31,6 +31,7 @@ data class DeviceHeartbeatRequest(
     val batteryLevel: Int,
     val networkType: String,
     val lastError: String?,
+    val source: String?,
     val appVersion: String?,
     val osVersion: String?
 )

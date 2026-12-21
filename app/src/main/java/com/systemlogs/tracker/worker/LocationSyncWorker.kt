@@ -175,6 +175,7 @@ class LocationSyncWorker(
                 batteryLevel = getBatteryLevel(),
                 networkType = NetworkUtil.getNetworkType(applicationContext),
                 lastError = error,
+                source = "location",
                 appVersion = getAppVersion(),
                 osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
             )
