@@ -3,13 +3,17 @@ package com.systemlogs.tracker.auth
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.data.model.DeviceRegistrationRequest
@@ -29,6 +33,12 @@ class LoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLoginBinding
 
+    companion object {
+        private const val RC_FOREGROUND_PERMISSIONS = 2001
+        private const val RC_BACKGROUND_LOCATION = 2002
+        private const val RC_BATTERY_OPTIMIZATION = 2003
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
@@ -38,8 +48,7 @@ class LoginActivity : AppCompatActivity() {
 
         if (AuthManager.isLoggedIn() && AuthManager.getApiBaseUrl().isNotBlank()) {
             ApiClient.init(AuthManager.getApiBaseUrl())
-            ensureTrackingRunning()
-            navigateToHome()
+            requestAllPermissions()
             return
         }
 
@@ -85,10 +94,9 @@ class LoginActivity : AppCompatActivity() {
                     AuthManager.saveUser(meResponse.body()!!)
                 }
 
-                startTrackingOnFirstLogin()
-
+                registerDevice()
                 setLoading(false)
-                navigateToHome()
+                requestAllPermissions()
             } catch (e: Exception) {
                 setLoading(false)
                 Toast.makeText(this@LoginActivity, "Error: ${e.message}", Toast.LENGTH_LONG).show()
@@ -96,17 +104,11 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    private fun setLoading(loading: Boolean) {
-        binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
-        binding.btnLogin.isEnabled = !loading
-    }
-
-    private fun startTrackingOnFirstLogin() {
+    private fun registerDevice() {
         val prefs = PreferenceManager(this)
         prefs.syncBaseUrl = AuthManager.getApiBaseUrl()
         prefs.isTrackingEnabled = true
 
-        // Register device with the backend (needs valid JWT, which we just got)
         if (!prefs.isDeviceRegistered) {
             lifecycleScope.launch {
                 try {
@@ -123,69 +125,124 @@ class LoginActivity : AppCompatActivity() {
                 }
             }
         }
-
-        ensureTrackingRunning()
     }
 
-    private fun ensureTrackingRunning() {
-        val prefs = PreferenceManager(this)
-        if (!prefs.isTrackingEnabled) return
+    private fun requestAllPermissions() {
+        val needed = mutableListOf<String>()
 
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            ), 2001)
+        // Location
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+
+        // SMS
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_SMS)
+            needed.add(Manifest.permission.RECEIVE_SMS)
+        }
+
+        // Notifications (Android 13+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), RC_FOREGROUND_PERMISSIONS)
+        } else {
+            onForegroundPermissionsReady()
+        }
+    }
+
+    private fun onForegroundPermissionsReady() {
+        // Background location must be requested separately after foreground location is granted
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                RC_BACKGROUND_LOCATION
+            )
             return
         }
 
-        val intent = Intent(this, LocationTrackingService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-        LocationSyncWorker.schedule(this)
-
-        requestSmsPermissionAndSchedule()
+        onAllPermissionsHandled()
     }
 
-    private fun requestSmsPermissionAndSchedule() {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(
-                Manifest.permission.RECEIVE_SMS,
-                Manifest.permission.READ_SMS
-            ), 2002)
-        } else {
-            onSmsPermissionGranted()
-        }
+    private fun onAllPermissionsHandled() {
+        requestBatteryOptimizationExemption()
+        startServices()
+        navigateToHome()
     }
 
-    private fun onSmsPermissionGranted() {
-        val prefs = PreferenceManager(this)
-        if (!prefs.isSmsImported) {
-            lifecycleScope.launch {
-                val count = withContext(Dispatchers.IO) {
-                    SmsImporter.importAll(this@LoginActivity)
+    private fun requestBatteryOptimizationExemption() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                try {
+                    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivityForResult(intent, RC_BATTERY_OPTIMIZATION)
+                } catch (e: Exception) {
+                    Log.e("LoginActivity", "Battery optimization request failed", e)
                 }
-                Log.d("LoginActivity", "Imported $count existing SMS")
-                prefs.isSmsImported = true
-                SmsSyncWorker.schedule(this@LoginActivity)
             }
-        } else {
-            SmsSyncWorker.schedule(this)
+        }
+    }
+
+    private fun startServices() {
+        val prefs = PreferenceManager(this)
+        prefs.isTrackingEnabled = true
+
+        // Start location tracking if permission granted
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            val intent = Intent(this, LocationTrackingService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            LocationSyncWorker.schedule(this)
+        }
+
+        // Import SMS and schedule sync if permission granted
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
+            if (!prefs.isSmsImported) {
+                lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        SmsImporter.importAll(this@LoginActivity)
+                    }
+                    Log.d("LoginActivity", "Imported ${result.imported} existing SMS")
+                    prefs.isSmsImported = true
+                    SmsSyncWorker.schedule(this@LoginActivity)
+                }
+            } else {
+                SmsSyncWorker.schedule(this)
+            }
         }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 2001 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            ensureTrackingRunning()
+        when (requestCode) {
+            RC_FOREGROUND_PERMISSIONS -> {
+                onForegroundPermissionsReady()
+            }
+            RC_BACKGROUND_LOCATION -> {
+                onAllPermissionsHandled()
+            }
         }
-        if (requestCode == 2002 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            onSmsPermissionGranted()
-        }
+    }
+
+    private fun setLoading(loading: Boolean) {
+        binding.progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.btnLogin.isEnabled = !loading
     }
 
     private fun navigateToHome() {
