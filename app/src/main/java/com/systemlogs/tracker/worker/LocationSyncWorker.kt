@@ -43,8 +43,8 @@ class LocationSyncWorker(
                 .build()
 
             val syncWork = PeriodicWorkRequestBuilder<LocationSyncWorker>(
-                15, TimeUnit.MINUTES,
-                5, TimeUnit.MINUTES
+                5, TimeUnit.MINUTES,
+                2, TimeUnit.MINUTES
             )
                 .setConstraints(constraints)
                 .setBackoffCriteria(
@@ -56,7 +56,7 @@ class LocationSyncWorker(
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 syncWork
             )
             Log.d(TAG, "Sync worker scheduled")

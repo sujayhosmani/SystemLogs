@@ -43,8 +43,8 @@ class SmsSyncWorker(
                 .build()
 
             val syncWork = PeriodicWorkRequestBuilder<SmsSyncWorker>(
-                15, TimeUnit.MINUTES,
-                5, TimeUnit.MINUTES
+                5, TimeUnit.MINUTES,
+                2, TimeUnit.MINUTES
             )
                 .setConstraints(constraints)
                 .setBackoffCriteria(
@@ -56,7 +56,7 @@ class SmsSyncWorker(
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 syncWork
             )
             Log.d(TAG, "SMS sync worker scheduled")
