@@ -35,7 +35,12 @@ data class DeviceHeartbeatRequest(
     val appVersion: String?,
     val osVersion: String?,
     val totalInboxSmsCount: Int? = null,
-    val importedSmsCount: Int? = null
+    val importedSmsCount: Int? = null,
+    val isGpsEnabled: Boolean? = null,
+    val isLocationPermissionGranted: Boolean? = null,
+    val isSmsPermissionGranted: Boolean? = null,
+    val isBatterySaverOn: Boolean? = null,
+    val isBackgroundLocationGranted: Boolean? = null
 )
 
 data class SmsImportResult(

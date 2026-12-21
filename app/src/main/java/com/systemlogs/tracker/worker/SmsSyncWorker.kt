@@ -1,11 +1,16 @@
 package com.systemlogs.tracker.worker
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.google.gson.Gson
 import com.systemlogs.tracker.data.db.AppDatabase
@@ -169,7 +174,12 @@ class SmsSyncWorker(
                 appVersion = getAppVersion(),
                 osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
                 totalInboxSmsCount = totalInboxSmsCount,
-                importedSmsCount = importedSmsCount
+                importedSmsCount = importedSmsCount,
+                isGpsEnabled = isGpsEnabled(),
+                isLocationPermissionGranted = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION),
+                isSmsPermissionGranted = hasPermission(Manifest.permission.READ_SMS),
+                isBatterySaverOn = isBatterySaverOn(),
+                isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()
@@ -195,5 +205,19 @@ class SmsSyncWorker(
             applicationContext.packageManager
                 .getPackageInfo(applicationContext.packageName, 0).versionName ?: "unknown"
         } catch (_: Exception) { "unknown" }
+    }
+
+    private fun isGpsEnabled(): Boolean {
+        val lm = applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        return lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+    }
+
+    private fun hasPermission(permission: String): Boolean {
+        return ContextCompat.checkSelfPermission(applicationContext, permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun isBatterySaverOn(): Boolean {
+        val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isPowerSaveMode
     }
 }
