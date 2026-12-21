@@ -21,6 +21,9 @@ interface SmsDao {
     @Query("DELETE FROM sms_entries WHERE isSynced = 1 AND timestamp < :beforeTimestamp")
     suspend fun deleteSyncedOlderThan(beforeTimestamp: Long)
 
+    @Query("SELECT COUNT(*) FROM sms_entries")
+    suspend fun getTotalCount(): Int
+
     @Query("SELECT COUNT(*) FROM sms_entries WHERE sender = :sender AND timestamp = :timestamp")
     suspend fun existsBySenderAndTimestamp(sender: String, timestamp: Long): Int
 }

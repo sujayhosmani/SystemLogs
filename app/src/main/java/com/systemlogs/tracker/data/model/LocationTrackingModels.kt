@@ -33,7 +33,14 @@ data class DeviceHeartbeatRequest(
     val lastError: String?,
     val source: String?,
     val appVersion: String?,
-    val osVersion: String?
+    val osVersion: String?,
+    val totalInboxSmsCount: Int? = null,
+    val importedSmsCount: Int? = null
+)
+
+data class SmsImportResult(
+    val imported: Int,
+    val totalInbox: Int
 )
 
 data class SmsBatchRequest(

@@ -79,8 +79,10 @@ class SmsSyncWorker(
         }
 
         // Re-import any inbox messages missed by the BroadcastReceiver
+        var totalInboxCount = 0
         try {
-            SmsImporter.importAll(applicationContext)
+            val importResult = SmsImporter.importAll(applicationContext)
+            totalInboxCount = importResult.totalInbox
         } catch (e: Exception) {
             Log.e(TAG, "SMS re-import failed", e)
         }
@@ -124,20 +126,23 @@ class SmsSyncWorker(
                 } else {
                     lastError = "SMS sync HTTP ${response.code}"
                     Log.e(TAG, "SMS sync failed: ${response.code}")
-                    sendHeartbeat(trimmedUrl, prefs, repository, lastError)
+                    val importedCount = try { dao.getTotalCount() } catch (_: Exception) { 0 }
+                    sendHeartbeat(trimmedUrl, prefs, repository, lastError, totalInboxCount, importedCount)
                     return Result.retry()
                 }
             }
 
             repository.cleanupOldSyncedData()
-            sendHeartbeat(trimmedUrl, prefs, repository, null)
+            val importedCount = dao.getTotalCount()
+            sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, importedCount)
 
             Log.d(TAG, "SMS sync complete. Total synced: $totalSynced")
             return Result.success()
         } catch (e: Exception) {
             lastError = "SMS: ${e.message ?: e.javaClass.simpleName}"
             Log.e(TAG, "SMS sync error", e)
-            sendHeartbeat(trimmedUrl, prefs, repository, lastError)
+            val importedCount = try { dao.getTotalCount() } catch (_: Exception) { 0 }
+            sendHeartbeat(trimmedUrl, prefs, repository, lastError, totalInboxCount, importedCount)
             return Result.retry()
         }
     }
@@ -146,7 +151,9 @@ class SmsSyncWorker(
         baseUrl: String,
         prefs: PreferenceManager,
         smsRepository: SmsRepository,
-        error: String?
+        error: String?,
+        totalInboxSmsCount: Int = 0,
+        importedSmsCount: Int = 0
     ) {
         try {
             val locationDao = AppDatabase.getInstance(applicationContext).locationDao()
@@ -160,7 +167,9 @@ class SmsSyncWorker(
                 lastError = error,
                 source = "sms",
                 appVersion = getAppVersion(),
-                osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+                osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                totalInboxSmsCount = totalInboxSmsCount,
+                importedSmsCount = importedSmsCount
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()

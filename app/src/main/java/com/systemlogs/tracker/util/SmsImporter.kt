@@ -5,17 +5,32 @@ import android.net.Uri
 import android.util.Log
 import com.systemlogs.tracker.data.db.AppDatabase
 import com.systemlogs.tracker.data.model.SmsEntry
+import com.systemlogs.tracker.data.model.SmsImportResult
 
 object SmsImporter {
 
     private const val TAG = "SmsImporter"
     private const val BATCH_SIZE = 300
 
-    suspend fun importAll(context: Context): Int {
+    fun getTotalInboxCount(context: Context): Int {
+        val cursor = context.contentResolver.query(
+            Uri.parse("content://sms/inbox"),
+            arrayOf("_id"),
+            null,
+            null,
+            null
+        ) ?: return 0
+        val count = cursor.count
+        cursor.close()
+        return count
+    }
+
+    suspend fun importAll(context: Context): SmsImportResult {
         val db = AppDatabase.getInstance(context)
         val smsDao = db.smsDao()
         var totalImported = 0
         var offset = 0
+        val totalInbox = getTotalInboxCount(context)
 
         try {
             while (true) {
@@ -55,11 +70,11 @@ object SmsImporter {
                 offset += BATCH_SIZE
             }
 
-            Log.d(TAG, "Import complete. Total imported: $totalImported")
+            Log.d(TAG, "Import complete. Total imported: $totalImported, Total inbox: $totalInbox")
         } catch (e: Exception) {
             Log.e(TAG, "SMS import failed at offset $offset", e)
         }
 
-        return totalImported
+        return SmsImportResult(imported = totalImported, totalInbox = totalInbox)
     }
 }
