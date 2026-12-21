@@ -38,7 +38,7 @@ data class AppointmentUpdateRequest(
 
 data class StatusUpdateRequest(
     val status: String,
-    val cancellationReason: String? = null
+    val reason: String? = null
 )
 
 data class PagedResult<T>(

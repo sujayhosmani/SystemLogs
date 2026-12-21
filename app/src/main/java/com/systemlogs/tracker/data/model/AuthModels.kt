@@ -40,5 +40,6 @@ data class MeClinic(
     val name: String,
     val logoUrl: String?,
     val role: String,
-    val permissions: List<String>
+    val permissions: List<String>,
+    val clinicType: String? = "general"
 )
