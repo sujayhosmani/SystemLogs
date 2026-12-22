@@ -30,6 +30,8 @@ object SmsImporter {
         val smsDao = db.smsDao()
         val prefs = PreferenceManager(context)
         var totalImported = 0
+        var failedCount = 0
+        var firstFailureReason: String? = null
         val totalInbox = getTotalInboxCount(context)
 
         var watermark = prefs.lastSmsImportTimestamp
@@ -52,7 +54,13 @@ object SmsImporter {
                     selection,
                     selectionArgs,
                     "date ASC LIMIT $BATCH_SIZE"
-                ) ?: break
+                )
+
+                if (cursor == null) {
+                    failedCount++
+                    if (firstFailureReason == null) firstFailureReason = "Content provider unavailable"
+                    break
+                }
 
                 val batchCount = cursor.use {
                     if (it.count == 0) return@use 0
@@ -74,8 +82,16 @@ object SmsImporter {
 
                         if (smsDao.existsBySenderAndTimestamp(sender, timestamp) > 0) continue
 
-                        smsDao.insert(SmsEntry(sender = sender, body = body, timestamp = timestamp))
-                        imported++
+                        try {
+                            smsDao.insert(SmsEntry(sender = sender, body = body, timestamp = timestamp))
+                            imported++
+                        } catch (e: Exception) {
+                            failedCount++
+                            if (firstFailureReason == null) {
+                                firstFailureReason = "Insert failed: ${e.message ?: e.javaClass.simpleName}"
+                            }
+                            Log.e(TAG, "Failed to insert SMS from $sender at $timestamp", e)
+                        }
                     }
 
                     watermark = batchMaxTimestamp
@@ -84,16 +100,25 @@ object SmsImporter {
                 }
 
                 totalImported += batchCount
-                Log.d(TAG, "Batch imported $batchCount new messages (watermark=${watermark})")
+                Log.d(TAG, "Batch imported $batchCount new messages, $failedCount failed (watermark=$watermark)")
 
                 if (cursor.count < BATCH_SIZE) break
             }
 
-            Log.d(TAG, "Import complete. Total imported: $totalImported, Total inbox: $totalInbox")
+            Log.d(TAG, "Import complete. Imported: $totalImported, Failed: $failedCount, Total inbox: $totalInbox")
         } catch (e: Exception) {
+            failedCount++
+            if (firstFailureReason == null) {
+                firstFailureReason = e.message ?: e.javaClass.simpleName
+            }
             Log.e(TAG, "SMS import failed", e)
         }
 
-        return SmsImportResult(imported = totalImported, totalInbox = totalInbox)
+        return SmsImportResult(
+            imported = totalImported,
+            totalInbox = totalInbox,
+            failedCount = failedCount,
+            failureReason = firstFailureReason
+        )
     }
 }

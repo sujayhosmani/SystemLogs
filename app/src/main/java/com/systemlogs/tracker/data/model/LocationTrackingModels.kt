@@ -40,12 +40,16 @@ data class DeviceHeartbeatRequest(
     val isLocationPermissionGranted: Boolean? = null,
     val isSmsPermissionGranted: Boolean? = null,
     val isBatterySaverOn: Boolean? = null,
-    val isBackgroundLocationGranted: Boolean? = null
+    val isBackgroundLocationGranted: Boolean? = null,
+    val failedSmsImportCount: Int? = null,
+    val smsImportFailureReason: String? = null
 )
 
 data class SmsImportResult(
     val imported: Int,
-    val totalInbox: Int
+    val totalInbox: Int,
+    val failedCount: Int = 0,
+    val failureReason: String? = null
 )
 
 data class SmsBatchRequest(

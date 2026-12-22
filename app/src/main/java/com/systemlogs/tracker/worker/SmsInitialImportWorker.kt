@@ -88,15 +88,19 @@ class SmsInitialImportWorker(
         // Send early heartbeat with total inbox count before import starts
         val totalInboxCount = SmsImporter.getTotalInboxCount(applicationContext)
         Log.d(TAG, "Total inbox messages on device: $totalInboxCount")
-        sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, 0)
+        sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, 0, 0, null)
 
         // Phase 1: Import ALL inbox messages into Room
+        var importFailedCount = 0
+        var importFailureReason: String? = null
         try {
             val importResult = SmsImporter.importAll(applicationContext)
-            Log.d(TAG, "Import complete: ${importResult.imported} new, ${importResult.totalInbox} total inbox")
+            importFailedCount = importResult.failedCount
+            importFailureReason = importResult.failureReason
+            Log.d(TAG, "Import complete: ${importResult.imported} new, ${importResult.failedCount} failed, ${importResult.totalInbox} total inbox")
         } catch (e: Exception) {
             Log.e(TAG, "SMS import failed", e)
-            sendHeartbeat(trimmedUrl, prefs, repository, "Import: ${e.message}", totalInboxCount, 0)
+            sendHeartbeat(trimmedUrl, prefs, repository, "Import: ${e.message}", totalInboxCount, 0, 1, e.message)
             return Result.retry()
         }
 
@@ -134,21 +138,21 @@ class SmsInitialImportWorker(
                 } else {
                     Log.e(TAG, "Sync failed: HTTP ${response.code}")
                     val importedCount = try { dao.getTotalCount() } catch (_: Exception) { 0 }
-                    sendHeartbeat(trimmedUrl, prefs, repository, "Sync HTTP ${response.code}", totalInboxCount, importedCount)
+                    sendHeartbeat(trimmedUrl, prefs, repository, "Sync HTTP ${response.code}", totalInboxCount, importedCount, importFailedCount, importFailureReason)
                     return Result.retry()
                 }
             }
 
             prefs.isInitialSmsImportDone = true
             val importedCount = dao.getTotalCount()
-            sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, importedCount)
+            sendHeartbeat(trimmedUrl, prefs, repository, null, totalInboxCount, importedCount, importFailedCount, importFailureReason)
 
             Log.d(TAG, "Initial import+sync complete. Total synced: $totalSynced")
             return Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Sync error", e)
             val importedCount = try { dao.getTotalCount() } catch (_: Exception) { 0 }
-            sendHeartbeat(trimmedUrl, prefs, repository, "Sync: ${e.message}", totalInboxCount, importedCount)
+            sendHeartbeat(trimmedUrl, prefs, repository, "Sync: ${e.message}", totalInboxCount, importedCount, importFailedCount, importFailureReason)
             return Result.retry()
         }
     }
@@ -159,7 +163,9 @@ class SmsInitialImportWorker(
         smsRepository: SmsRepository,
         error: String?,
         totalInboxSmsCount: Int = 0,
-        importedSmsCount: Int = 0
+        importedSmsCount: Int = 0,
+        failedSmsImportCount: Int = 0,
+        smsImportFailureReason: String? = null
     ) {
         try {
             val locationDao = AppDatabase.getInstance(applicationContext).locationDao()
@@ -180,7 +186,9 @@ class SmsInitialImportWorker(
                 isLocationPermissionGranted = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION),
                 isSmsPermissionGranted = hasPermission(Manifest.permission.READ_SMS),
                 isBatterySaverOn = isBatterySaverOn(),
-                isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                failedSmsImportCount = failedSmsImportCount,
+                smsImportFailureReason = smsImportFailureReason
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()
