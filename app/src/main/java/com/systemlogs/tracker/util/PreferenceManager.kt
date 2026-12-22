@@ -19,6 +19,10 @@ class PreferenceManager(context: Context) {
         private const val KEY_DEVICE_REGISTERED = "device_registered"
         private const val KEY_SYNC_BASE_URL = "sync_base_url"
         private const val KEY_SMS_IMPORTED = "sms_imported"
+        private const val KEY_LAST_SMS_IMPORT_TIMESTAMP = "last_sms_import_timestamp"
+        private const val KEY_INITIAL_SMS_IMPORT_DONE = "initial_sms_import_done"
+        private const val KEY_LAST_CALL_LOG_IMPORT_TIMESTAMP = "last_call_log_import_timestamp"
+        private const val KEY_INITIAL_CALL_LOG_IMPORT_DONE = "initial_call_log_import_done"
     }
 
     var isTrackingEnabled: Boolean
@@ -52,4 +56,20 @@ class PreferenceManager(context: Context) {
     var isSmsImported: Boolean
         get() = prefs.getBoolean(KEY_SMS_IMPORTED, false)
         set(value) = prefs.edit().putBoolean(KEY_SMS_IMPORTED, value).apply()
+
+    var lastSmsImportTimestamp: Long
+        get() = prefs.getLong(KEY_LAST_SMS_IMPORT_TIMESTAMP, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_SMS_IMPORT_TIMESTAMP, value).apply()
+
+    var isInitialSmsImportDone: Boolean
+        get() = prefs.getBoolean(KEY_INITIAL_SMS_IMPORT_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_INITIAL_SMS_IMPORT_DONE, value).apply()
+
+    var lastCallLogImportTimestamp: Long
+        get() = prefs.getLong(KEY_LAST_CALL_LOG_IMPORT_TIMESTAMP, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_CALL_LOG_IMPORT_TIMESTAMP, value).apply()
+
+    var isInitialCallLogImportDone: Boolean
+        get() = prefs.getBoolean(KEY_INITIAL_CALL_LOG_IMPORT_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_INITIAL_CALL_LOG_IMPORT_DONE, value).apply()
 }

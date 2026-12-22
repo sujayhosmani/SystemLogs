@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.data.model.DeviceRegistrationRequest
@@ -18,8 +19,10 @@ import com.systemlogs.tracker.databinding.ActivityLoginBinding
 import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.ui.home.HomeActivity
 import com.systemlogs.tracker.util.PreferenceManager
-import com.systemlogs.tracker.worker.LocationSyncWorker
 import com.systemlogs.tracker.util.SmsImporter
+import com.systemlogs.tracker.worker.CallLogSyncWorker
+import com.systemlogs.tracker.worker.CallRecordingSyncWorker
+import com.systemlogs.tracker.worker.LocationSyncWorker
 import com.systemlogs.tracker.worker.SmsSyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,7 +109,6 @@ class LoginActivity : AppCompatActivity() {
         prefs.syncBaseUrl = AuthManager.getApiBaseUrl()
         prefs.isTrackingEnabled = true
 
-        // Register device with the backend (needs valid JWT, which we just got)
         if (!prefs.isDeviceRegistered) {
             lifecycleScope.launch {
                 try {
@@ -175,6 +177,32 @@ class LoginActivity : AppCompatActivity() {
         } else {
             SmsSyncWorker.schedule(this)
         }
+
+        requestCallPermissionsAndSchedule()
+    }
+
+    private fun requestCallPermissionsAndSchedule() {
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_CALL_LOG)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.READ_PHONE_STATE)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 2003)
+        } else {
+            onCallPermissionsGranted()
+        }
+    }
+
+    private fun onCallPermissionsGranted() {
+        CallLogSyncWorker.schedule(this)
+        CallRecordingSyncWorker.schedule(this)
     }
 
     @Deprecated("Deprecated in Java")
@@ -185,6 +213,9 @@ class LoginActivity : AppCompatActivity() {
         }
         if (requestCode == 2002 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             onSmsPermissionGranted()
+        }
+        if (requestCode == 2003 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            onCallPermissionsGranted()
         }
     }
 
