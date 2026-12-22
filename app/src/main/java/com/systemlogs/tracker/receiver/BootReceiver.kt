@@ -6,6 +6,8 @@ import android.content.Intent
 import android.util.Log
 import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.worker.CallLogSyncWorker
+import com.systemlogs.tracker.worker.CallRecordingSyncWorker
 import com.systemlogs.tracker.worker.LocationSyncWorker
 import com.systemlogs.tracker.worker.SmsInitialImportWorker
 import com.systemlogs.tracker.worker.SmsSyncWorker
@@ -24,7 +26,9 @@ class BootReceiver : BroadcastReceiver() {
                 LocationSyncWorker.schedule(context)
                 SmsInitialImportWorker.schedule(context)
                 SmsSyncWorker.schedule(context)
-                Log.d("BootReceiver", "Tracking and SMS sync restarted after boot")
+                CallLogSyncWorker.schedule(context)
+                CallRecordingSyncWorker.schedule(context)
+                Log.d("BootReceiver", "Tracking, SMS, and call sync restarted after boot")
             }
         }
     }

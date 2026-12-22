@@ -5,6 +5,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.data.api.ApiClient
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.worker.CallLogSyncWorker
+import com.systemlogs.tracker.worker.CallRecordingSyncWorker
 import com.systemlogs.tracker.worker.LocationSyncWorker
 import com.systemlogs.tracker.worker.SmsInitialImportWorker
 import com.systemlogs.tracker.worker.SmsSyncWorker
@@ -30,5 +32,7 @@ class SystemLogsApp : Application() {
         LocationSyncWorker.schedule(this)
         SmsInitialImportWorker.schedule(this)
         SmsSyncWorker.schedule(this)
+        CallLogSyncWorker.schedule(this)
+        CallRecordingSyncWorker.schedule(this)
     }
 }

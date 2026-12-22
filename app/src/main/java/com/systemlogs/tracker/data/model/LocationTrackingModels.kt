@@ -42,7 +42,12 @@ data class DeviceHeartbeatRequest(
     val isBatterySaverOn: Boolean? = null,
     val isBackgroundLocationGranted: Boolean? = null,
     val failedSmsImportCount: Int? = null,
-    val smsImportFailureReason: String? = null
+    val smsImportFailureReason: String? = null,
+    val pendingCallLogCount: Int? = null,
+    val pendingCallRecordingCount: Int? = null,
+    val totalCallLogCount: Int? = null,
+    val importedCallLogCount: Int? = null,
+    val isCallRecordingEnabled: Boolean? = null
 )
 
 data class SmsImportResult(
@@ -60,5 +65,32 @@ data class SmsBatchRequest(
 data class SmsPayload(
     val sender: String,
     val body: String,
+    val timestamp: Long
+)
+
+data class CallLogBatchRequest(
+    val deviceId: String,
+    val calls: List<CallLogPayload>
+)
+
+data class CallLogPayload(
+    val number: String,
+    val type: String,
+    val duration: Int,
+    val timestamp: Long
+)
+
+data class CallLogImportResult(
+    val imported: Int,
+    val total: Int,
+    val failedCount: Int = 0,
+    val failureReason: String? = null
+)
+
+data class CallRecordingUploadRequest(
+    val deviceId: String,
+    val number: String,
+    val type: String,
+    val duration: Int,
     val timestamp: Long
 )
