@@ -7,6 +7,7 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Log
 import com.systemlogs.tracker.service.CallRecordingService
+import com.systemlogs.tracker.util.PreferenceManager
 
 class CallStateReceiver : BroadcastReceiver() {
 
@@ -21,6 +22,11 @@ class CallStateReceiver : BroadcastReceiver() {
         val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
 
         Log.d(TAG, "Phone state: $state, number: $number")
+
+        if (!PreferenceManager(context).isCallRecordingEnabled) {
+            Log.d(TAG, "Call recording disabled by user; ignoring")
+            return
+        }
 
         when (state) {
             TelephonyManager.EXTRA_STATE_RINGING,

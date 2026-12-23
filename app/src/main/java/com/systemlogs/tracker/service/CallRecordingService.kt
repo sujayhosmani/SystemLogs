@@ -128,6 +128,10 @@ class CallRecordingService : Service() {
     }
 
     private fun startRecording() {
+        if (!com.systemlogs.tracker.util.PreferenceManager(this).isCallRecordingEnabled) {
+            Log.d(TAG, "Call recording disabled by user; not recording")
+            return
+        }
         try {
             // A call takes priority over a live-listen session; free the mic first.
             LiveListenService.stop(this)

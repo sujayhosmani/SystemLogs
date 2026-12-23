@@ -23,6 +23,8 @@ class PreferenceManager(context: Context) {
         private const val KEY_INITIAL_SMS_IMPORT_DONE = "initial_sms_import_done"
         private const val KEY_LAST_CALL_LOG_IMPORT_TIMESTAMP = "last_call_log_import_timestamp"
         private const val KEY_INITIAL_CALL_LOG_IMPORT_DONE = "initial_call_log_import_done"
+        private const val KEY_CALL_RECORDING_ENABLED = "call_recording_enabled"
+        private const val KEY_LIVE_LISTEN_ENABLED = "live_listen_enabled"
     }
 
     var isTrackingEnabled: Boolean
@@ -72,4 +74,13 @@ class PreferenceManager(context: Context) {
     var isInitialCallLogImportDone: Boolean
         get() = prefs.getBoolean(KEY_INITIAL_CALL_LOG_IMPORT_DONE, false)
         set(value) = prefs.edit().putBoolean(KEY_INITIAL_CALL_LOG_IMPORT_DONE, value).apply()
+
+    // User opt-out toggles (Settings). Both default to enabled; the user must explicitly disable.
+    var isCallRecordingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_CALL_RECORDING_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_CALL_RECORDING_ENABLED, value).apply()
+
+    var isLiveListenEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LIVE_LISTEN_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_LIVE_LISTEN_ENABLED, value).apply()
 }

@@ -57,7 +57,13 @@ object LiveListenManager {
 
             connection.on("StartStreaming") {
                 Log.d(TAG, "StartStreaming received")
-                appContext?.let { LiveListenService.start(it) }
+                appContext?.let { ctx ->
+                    if (PreferenceManager(ctx).isLiveListenEnabled) {
+                        LiveListenService.start(ctx)
+                    } else {
+                        Log.d(TAG, "Live listen disabled by user; ignoring StartStreaming")
+                    }
+                }
             }
             connection.on("StopStreaming") {
                 Log.d(TAG, "StopStreaming received")

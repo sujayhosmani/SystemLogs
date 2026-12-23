@@ -86,6 +86,14 @@ class LiveListenService : Service() {
     private fun startCapture() {
         if (capturing) return
 
+        // User opt-out: don't capture if live listen is disabled in Settings.
+        if (!com.systemlogs.tracker.util.PreferenceManager(this).isLiveListenEnabled) {
+            Log.d(TAG, "Live listen disabled by user; not capturing")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
+
         // Conflict guard: the call recorder also uses the mic. If a call is being recorded, yield.
         if (CallRecordingService.isActive) {
             Log.w(TAG, "Call recording active; not starting live listen")
