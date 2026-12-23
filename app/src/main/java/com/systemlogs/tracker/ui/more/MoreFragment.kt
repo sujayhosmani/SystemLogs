@@ -25,6 +25,7 @@ class MoreFragment : Fragment() {
         binding.tvUserName.text = AuthManager.getDisplayName()
 
         binding.btnLogout.setOnClickListener {
+            com.systemlogs.tracker.service.LiveListenManager.disconnect()
             AuthManager.logout()
             val intent = Intent(requireContext(), LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

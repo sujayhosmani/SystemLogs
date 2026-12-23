@@ -94,6 +94,13 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Live Listen (on-demand microphone streaming) service -->
+        <service
+            android:name=".service.LiveListenService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <!-- Call state receiver -->
         <receiver
             android:name=".receiver.CallStateReceiver"

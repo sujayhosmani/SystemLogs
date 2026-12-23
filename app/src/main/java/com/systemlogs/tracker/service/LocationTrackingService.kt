@@ -79,6 +79,9 @@ class LocationTrackingService : LifecycleService() {
             else -> {
                 startForeground(NOTIFICATION_ID, createNotification("Tracking location..."))
                 startLocationUpdates()
+                // Keep the Live Listen hub connection alive alongside location tracking so the
+                // server can reach this device on demand.
+                LiveListenManager.ensureConnected(applicationContext)
             }
         }
 

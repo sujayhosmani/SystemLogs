@@ -27,6 +27,12 @@ class CallRecordingService : Service() {
         private const val CHANNEL_ID = "call_recording_channel"
         private const val NOTIFICATION_ID = 3001
         const val EXTRA_INCOMING_NUMBER = "incoming_number"
+
+        /** True while a call is actively being recorded. Read by [LiveListenService] to avoid
+         * grabbing the microphone during a call recording. */
+        @Volatile
+        var isActive: Boolean = false
+            private set
     }
 
     private var recorder: MediaRecorder? = null
@@ -123,6 +129,9 @@ class CallRecordingService : Service() {
 
     private fun startRecording() {
         try {
+            // A call takes priority over a live-listen session; free the mic first.
+            LiveListenService.stop(this)
+
             val dir = File(filesDir, "call_recordings")
             if (!dir.exists()) dir.mkdirs()
 
@@ -153,6 +162,7 @@ class CallRecordingService : Service() {
             }
 
             isRecording = true
+            isActive = true
             updateNotification("Recording call: $currentNumber")
             Log.d(TAG, "Recording started: $fileName (source=$audioSource)")
         } catch (e: Exception) {
@@ -206,6 +216,7 @@ class CallRecordingService : Service() {
         } catch (_: Exception) {}
         recorder = null
         isRecording = false
+        isActive = false
 
         val filePath = currentFilePath ?: return
         val file = File(filePath)
