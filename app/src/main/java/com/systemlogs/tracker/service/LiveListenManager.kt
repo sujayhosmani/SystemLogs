@@ -7,6 +7,7 @@ import com.microsoft.signalr.HubConnectionBuilder
 import com.microsoft.signalr.HubConnectionState
 import com.systemlogs.tracker.auth.AuthManager
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.util.RemoteSettingsApplier
 import io.reactivex.rxjava3.core.Single
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -69,6 +70,11 @@ object LiveListenManager {
                 Log.d(TAG, "StopStreaming received")
                 appContext?.let { LiveListenService.stop(it) }
             }
+            // Instant feature-flag push from the super admin (heartbeat is the fallback).
+            connection.on("SettingsChanged", { settings ->
+                Log.d(TAG, "SettingsChanged received (v${settings.settingsVersion})")
+                appContext?.let { RemoteSettingsApplier.apply(it, settings) }
+            }, com.systemlogs.tracker.data.model.DeviceSettingsResponse::class.java)
             connection.onClosed {
                 Log.d(TAG, "Hub connection closed")
                 hub = null

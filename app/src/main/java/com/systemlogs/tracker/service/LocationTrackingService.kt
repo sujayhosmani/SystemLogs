@@ -77,11 +77,19 @@ class LocationTrackingService : LifecycleService() {
                 return START_NOT_STICKY
             }
             else -> {
+                // Keep the Live Listen hub connection alive regardless (it's the command channel).
+                LiveListenManager.ensureConnected(applicationContext)
+                // Respect the Location feature flag (super admin / device toggle): if disabled, don't
+                // collect location — but stay a foreground service briefly so we can stop cleanly.
+                if (!preferenceManager.isLocationEnabled) {
+                    startForeground(NOTIFICATION_ID, createNotification("Location paused"))
+                    stopLocationUpdates()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 startForeground(NOTIFICATION_ID, createNotification("Tracking location..."))
                 startLocationUpdates()
-                // Keep the Live Listen hub connection alive alongside location tracking so the
-                // server can reach this device on demand.
-                LiveListenManager.ensureConnected(applicationContext)
             }
         }
 
@@ -210,8 +218,8 @@ class LocationTrackingService : LifecycleService() {
     override fun onDestroy() {
         stopLocationUpdates()
         super.onDestroy()
-        // Restart if tracking is enabled
-        if (preferenceManager.isTrackingEnabled) {
+        // Restart only if tracking is on AND the Location feature isn't disabled by server/device.
+        if (preferenceManager.isTrackingEnabled && preferenceManager.isLocationEnabled) {
             startService(this)
         }
     }

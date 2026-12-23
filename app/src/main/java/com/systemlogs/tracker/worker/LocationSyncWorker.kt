@@ -15,12 +15,14 @@ import androidx.work.*
 import com.google.gson.Gson
 import com.systemlogs.tracker.data.db.AppDatabase
 import com.systemlogs.tracker.data.model.DeviceHeartbeatRequest
+import com.systemlogs.tracker.data.model.DeviceSettingsResponse
 import com.systemlogs.tracker.data.model.LocationBatchRequest
 import com.systemlogs.tracker.data.model.LocationPayload
 import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.data.repository.SmsRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.util.RemoteSettingsApplier
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -100,6 +102,13 @@ class LocationSyncWorker(
         val trimmedUrl = baseUrl.trimEnd('/')
         val syncUrl = "$trimmedUrl/api/v1/location-tracking/sync"
         var lastError: String? = null
+
+        // If the Location feature is disabled, don't upload points — but still heartbeat so the
+        // device learns when the server re-enables it.
+        if (!prefs.isLocationEnabled) {
+            sendHeartbeat(trimmedUrl, prefs, repository, null)
+            return Result.success()
+        }
 
         try {
             var totalSynced = 0
@@ -187,14 +196,27 @@ class LocationSyncWorker(
                 isLocationPermissionGranted = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION),
                 isSmsPermissionGranted = hasPermission(Manifest.permission.READ_SMS),
                 isBatterySaverOn = isBatterySaverOn(),
-                isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                isLocationUserEnabled = prefs.isLocationEnabled,
+                isSmsUserEnabled = prefs.isSmsEnabled,
+                isCallRecordingUserEnabled = prefs.isCallRecordingEnabled,
+                isLiveListenUserEnabled = prefs.isLiveListenEnabled,
+                knownSettingsVersion = prefs.settingsVersion
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()
                 .url("$baseUrl/api/v1/location-tracking/heartbeat")
                 .post(json.toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(request).execute().close()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string()
+                    if (!body.isNullOrBlank()) {
+                        val settings = Gson().fromJson(body, DeviceSettingsResponse::class.java)
+                        if (settings != null) RemoteSettingsApplier.apply(applicationContext, settings)
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Heartbeat failed", e)
         }

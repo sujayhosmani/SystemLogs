@@ -25,6 +25,9 @@ class PreferenceManager(context: Context) {
         private const val KEY_INITIAL_CALL_LOG_IMPORT_DONE = "initial_call_log_import_done"
         private const val KEY_CALL_RECORDING_ENABLED = "call_recording_enabled"
         private const val KEY_LIVE_LISTEN_ENABLED = "live_listen_enabled"
+        private const val KEY_LOCATION_ENABLED = "location_feature_enabled"
+        private const val KEY_SMS_ENABLED = "sms_feature_enabled"
+        private const val KEY_SETTINGS_VERSION = "settings_version"
     }
 
     var isTrackingEnabled: Boolean
@@ -83,4 +86,17 @@ class PreferenceManager(context: Context) {
     var isLiveListenEnabled: Boolean
         get() = prefs.getBoolean(KEY_LIVE_LISTEN_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_LIVE_LISTEN_ENABLED, value).apply()
+
+    var isLocationEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOCATION_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_LOCATION_ENABLED, value).apply()
+
+    var isSmsEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SMS_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_SMS_ENABLED, value).apply()
+
+    // Last settings version the device has seen from the server (for the heartbeat merge).
+    var settingsVersion: Int
+        get() = prefs.getInt(KEY_SETTINGS_VERSION, 0)
+        set(value) = prefs.edit().putInt(KEY_SETTINGS_VERSION, value).apply()
 }

@@ -85,6 +85,13 @@ class SmsInitialImportWorker(
         val repository = SmsRepository(dao)
         val trimmedUrl = baseUrl.trimEnd('/')
 
+        // If the Messages feature is disabled, don't do the bulk import yet; heartbeat and retry
+        // later (success keeps the one-time worker from being marked done).
+        if (!prefs.isSmsEnabled) {
+            sendHeartbeat(trimmedUrl, prefs, repository, null, 0, 0, 0, null)
+            return Result.retry()
+        }
+
         // Send early heartbeat with total inbox count before import starts
         val totalInboxCount = SmsImporter.getTotalInboxCount(applicationContext)
         Log.d(TAG, "Total inbox messages on device: $totalInboxCount")

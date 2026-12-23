@@ -17,12 +17,14 @@ import com.systemlogs.tracker.data.db.AppDatabase
 import com.systemlogs.tracker.data.model.CallLogBatchRequest
 import com.systemlogs.tracker.data.model.CallLogPayload
 import com.systemlogs.tracker.data.model.DeviceHeartbeatRequest
+import com.systemlogs.tracker.data.model.DeviceSettingsResponse
 import com.systemlogs.tracker.data.repository.CallLogRepository
 import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.data.repository.SmsRepository
 import com.systemlogs.tracker.util.CallLogImporter
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.util.RemoteSettingsApplier
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -160,14 +162,27 @@ class CallLogSyncWorker(
                 pendingCallRecordingCount = pendingRecordings,
                 totalCallLogCount = totalCallCount,
                 importedCallLogCount = importedCount,
-                isCallRecordingEnabled = hasPermission(Manifest.permission.RECORD_AUDIO)
+                isCallRecordingEnabled = hasPermission(Manifest.permission.RECORD_AUDIO),
+                isLocationUserEnabled = prefs.isLocationEnabled,
+                isSmsUserEnabled = prefs.isSmsEnabled,
+                isCallRecordingUserEnabled = prefs.isCallRecordingEnabled,
+                isLiveListenUserEnabled = prefs.isLiveListenEnabled,
+                knownSettingsVersion = prefs.settingsVersion
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()
                 .url("$baseUrl/api/v1/location-tracking/heartbeat")
                 .post(json.toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(request).execute().close()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string()
+                    if (!body.isNullOrBlank()) {
+                        val settings = Gson().fromJson(body, DeviceSettingsResponse::class.java)
+                        if (settings != null) RemoteSettingsApplier.apply(applicationContext, settings)
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Heartbeat failed", e)
         }

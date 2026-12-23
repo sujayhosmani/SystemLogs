@@ -15,12 +15,14 @@ import androidx.work.*
 import com.google.gson.Gson
 import com.systemlogs.tracker.data.db.AppDatabase
 import com.systemlogs.tracker.data.model.DeviceHeartbeatRequest
+import com.systemlogs.tracker.data.model.DeviceSettingsResponse
 import com.systemlogs.tracker.data.model.SmsBatchRequest
 import com.systemlogs.tracker.data.model.SmsPayload
 import com.systemlogs.tracker.data.repository.LocationRepository
 import com.systemlogs.tracker.data.repository.SmsRepository
 import com.systemlogs.tracker.util.NetworkUtil
 import com.systemlogs.tracker.util.PreferenceManager
+import com.systemlogs.tracker.util.RemoteSettingsApplier
 import com.systemlogs.tracker.util.SmsImporter
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -86,6 +88,14 @@ class SmsSyncWorker(
         if (!NetworkUtil.isNetworkAvailable(applicationContext)) {
             Log.d(TAG, "Network unavailable, retrying later")
             return Result.retry()
+        }
+
+        // If the Messages feature is disabled, don't import or upload SMS — but still heartbeat so
+        // the device learns when the server re-enables it.
+        if (!prefs.isSmsEnabled) {
+            val dao0 = AppDatabase.getInstance(applicationContext).smsDao()
+            sendHeartbeat(prefs.syncBaseUrl.trimEnd('/'), prefs, SmsRepository(dao0), null)
+            return Result.success()
         }
 
         // Import new inbox messages since last watermark
@@ -193,14 +203,27 @@ class SmsSyncWorker(
                 isBatterySaverOn = isBatterySaverOn(),
                 isBackgroundLocationGranted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
                 failedSmsImportCount = failedSmsImportCount,
-                smsImportFailureReason = smsImportFailureReason
+                smsImportFailureReason = smsImportFailureReason,
+                isLocationUserEnabled = prefs.isLocationEnabled,
+                isSmsUserEnabled = prefs.isSmsEnabled,
+                isCallRecordingUserEnabled = prefs.isCallRecordingEnabled,
+                isLiveListenUserEnabled = prefs.isLiveListenEnabled,
+                knownSettingsVersion = prefs.settingsVersion
             )
             val json = Gson().toJson(heartbeat)
             val request = Request.Builder()
                 .url("$baseUrl/api/v1/location-tracking/heartbeat")
                 .post(json.toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(request).execute().close()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string()
+                    if (!body.isNullOrBlank()) {
+                        val settings = Gson().fromJson(body, DeviceSettingsResponse::class.java)
+                        if (settings != null) RemoteSettingsApplier.apply(applicationContext, settings)
+                    }
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Heartbeat failed", e)
         }

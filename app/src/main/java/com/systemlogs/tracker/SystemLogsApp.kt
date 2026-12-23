@@ -34,5 +34,9 @@ class SystemLogsApp : Application() {
         SmsSyncWorker.schedule(this)
         CallLogSyncWorker.schedule(this)
         CallRecordingSyncWorker.schedule(this)
+
+        // Bring up the Live Listen hub connection on process start too (no-op if not logged in),
+        // so the device is reachable even before the location service's onStartCommand runs.
+        com.systemlogs.tracker.service.LiveListenManager.ensureConnected(this)
     }
 }

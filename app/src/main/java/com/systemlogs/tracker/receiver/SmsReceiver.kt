@@ -18,27 +18,36 @@ class SmsReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
+        // Respect the Messages feature flag (super admin / device toggle).
+        if (!com.systemlogs.tracker.util.PreferenceManager(context).isSmsEnabled) return
+
         val db = AppDatabase.getInstance(context)
         val smsDao = db.smsDao()
 
-        val grouped = mutableMapOf<String, StringBuilder>()
-        var timestamp = System.currentTimeMillis()
+        // Multipart SMS arrive as several PDUs for the same message: concatenate the body parts but
+        // key the row on (sender, timestamp) of the FIRST part, so it matches exactly what
+        // SmsImporter would insert reading the same message from the inbox — preventing divergent
+        // duplicate rows between the live receiver and the periodic importer.
+        data class Grouped(var body: StringBuilder, val timestamp: Long)
+        val grouped = linkedMapOf<String, Grouped>()
 
         for (msg in messages) {
             val sender = msg.displayOriginatingAddress ?: "Unknown"
-            timestamp = msg.timestampMillis
-            grouped.getOrPut(sender) { StringBuilder() }.append(msg.displayMessageBody ?: "")
+            val entry = grouped.getOrPut(sender) { Grouped(StringBuilder(), msg.timestampMillis) }
+            entry.body.append(msg.displayMessageBody ?: "")
         }
 
+        val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            for ((sender, body) in grouped) {
-                smsDao.insert(
-                    SmsEntry(
-                        sender = sender,
-                        body = body.toString(),
-                        timestamp = timestamp
+            try {
+                for ((sender, g) in grouped) {
+                    if (smsDao.existsBySenderAndTimestamp(sender, g.timestamp) > 0) continue
+                    smsDao.insert(
+                        SmsEntry(sender = sender, body = g.body.toString(), timestamp = g.timestamp)
                     )
-                )
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }

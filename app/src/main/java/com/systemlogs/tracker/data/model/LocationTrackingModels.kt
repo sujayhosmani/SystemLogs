@@ -47,7 +47,21 @@ data class DeviceHeartbeatRequest(
     val pendingCallRecordingCount: Int? = null,
     val totalCallLogCount: Int? = null,
     val importedCallLogCount: Int? = null,
-    val isCallRecordingEnabled: Boolean? = null
+    val isCallRecordingEnabled: Boolean? = null,
+    val isLocationUserEnabled: Boolean? = null,
+    val isSmsUserEnabled: Boolean? = null,
+    val isCallRecordingUserEnabled: Boolean? = null,
+    val isLiveListenUserEnabled: Boolean? = null,
+    val knownSettingsVersion: Int? = null
+)
+
+/** Authoritative per-feature flags returned by the server on each heartbeat. */
+data class DeviceSettingsResponse(
+    val location: Boolean,
+    val sms: Boolean,
+    val callRecording: Boolean,
+    val liveListen: Boolean,
+    val settingsVersion: Int
 )
 
 data class SmsImportResult(

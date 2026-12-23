@@ -11,6 +11,7 @@ import com.systemlogs.tracker.auth.LoginActivity
 import com.systemlogs.tracker.databinding.FragmentMoreBinding
 import com.systemlogs.tracker.service.LiveListenManager
 import com.systemlogs.tracker.service.LiveListenService
+import com.systemlogs.tracker.service.LocationTrackingService
 import com.systemlogs.tracker.util.PreferenceManager
 
 class MoreFragment : Fragment() {
@@ -41,6 +42,20 @@ class MoreFragment : Fragment() {
             prefs.isLiveListenEnabled = isChecked
             // If turned off mid-session, stop any live capture immediately.
             if (!isChecked) LiveListenService.stop(requireContext().applicationContext)
+        }
+
+        binding.switchLocation.isChecked = prefs.isLocationEnabled
+        binding.switchLocation.setOnCheckedChangeListener { _, isChecked ->
+            prefs.isLocationEnabled = isChecked
+            val ctx = requireContext().applicationContext
+            // Apply immediately: start/stop the location service to match (respect master switch).
+            if (isChecked && prefs.isTrackingEnabled) LocationTrackingService.startService(ctx)
+            else if (!isChecked) LocationTrackingService.stopService(ctx)
+        }
+
+        binding.switchSms.isChecked = prefs.isSmsEnabled
+        binding.switchSms.setOnCheckedChangeListener { _, isChecked ->
+            prefs.isSmsEnabled = isChecked
         }
 
         // Hidden controls: reveal only after 10 taps on the profile icon.
