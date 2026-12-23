@@ -276,7 +276,7 @@ class CallRecordingService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("SystemLogs")
             .setContentText(text)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_location)
             .setOngoing(true)
             .build()
     }
