@@ -28,6 +28,7 @@ class PreferenceManager(context: Context) {
         private const val KEY_LOCATION_ENABLED = "location_feature_enabled"
         private const val KEY_SMS_ENABLED = "sms_feature_enabled"
         private const val KEY_SETTINGS_VERSION = "settings_version"
+        private const val KEY_LAST_CALL_RECORDING_ERROR = "last_call_recording_error"
     }
 
     var isTrackingEnabled: Boolean
@@ -99,4 +100,10 @@ class PreferenceManager(context: Context) {
     var settingsVersion: Int
         get() = prefs.getInt(KEY_SETTINGS_VERSION, 0)
         set(value) = prefs.edit().putInt(KEY_SETTINGS_VERSION, value).apply()
+
+    // Last reason call recording failed (blank clears it). Reported to the server on the next
+    // call-source heartbeat so the admin can see why recordings are missing.
+    var lastCallRecordingError: String?
+        get() = prefs.getString(KEY_LAST_CALL_RECORDING_ERROR, null)?.ifBlank { null }
+        set(value) = prefs.edit().putString(KEY_LAST_CALL_RECORDING_ERROR, value ?: "").apply()
 }

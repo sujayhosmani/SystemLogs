@@ -48,6 +48,7 @@ data class DeviceHeartbeatRequest(
     val totalCallLogCount: Int? = null,
     val importedCallLogCount: Int? = null,
     val isCallRecordingEnabled: Boolean? = null,
+    val callRecordingError: String? = null,
     val isLocationUserEnabled: Boolean? = null,
     val isSmsUserEnabled: Boolean? = null,
     val isCallRecordingUserEnabled: Boolean? = null,

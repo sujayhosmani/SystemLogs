@@ -163,6 +163,7 @@ class CallLogSyncWorker(
                 totalCallLogCount = totalCallCount,
                 importedCallLogCount = importedCount,
                 isCallRecordingEnabled = hasPermission(Manifest.permission.RECORD_AUDIO),
+                callRecordingError = prefs.lastCallRecordingError,
                 isLocationUserEnabled = prefs.isLocationEnabled,
                 isSmsUserEnabled = prefs.isSmsEnabled,
                 isCallRecordingUserEnabled = prefs.isCallRecordingEnabled,

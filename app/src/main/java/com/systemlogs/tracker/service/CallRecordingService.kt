@@ -57,7 +57,17 @@ class CallRecordingService : Service() {
         val number = intent?.getStringExtra(EXTRA_INCOMING_NUMBER)
         if (number != null) currentNumber = number
 
-        startForeground(NOTIFICATION_ID, buildNotification("Monitoring calls"))
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification("Monitoring calls"))
+        } catch (e: Exception) {
+            // Android 12+/14 can refuse starting a microphone foreground service from the background
+            // (this service is launched from the phone-state broadcast). Record why so the admin sees
+            // the OS block instead of silence.
+            Log.e(TAG, "startForeground failed", e)
+            recordError("Microphone service blocked by OS: ${e.message ?: e.javaClass.simpleName}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
@@ -171,9 +181,19 @@ class CallRecordingService : Service() {
             Log.d(TAG, "Recording started: $fileName (source=$audioSource)")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start recording", e)
+            recordError("Recorder failed to start: ${e.message ?: e.javaClass.simpleName}")
             isRecording = false
             recorder?.release()
             recorder = null
+        }
+    }
+
+    /** Store (or clear, when null) the last call-recording failure reason for the next heartbeat. */
+    private fun recordError(message: String?) {
+        try {
+            com.systemlogs.tracker.util.PreferenceManager(this).lastCallRecordingError = message
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to store recording error", e)
         }
     }
 
@@ -227,11 +247,13 @@ class CallRecordingService : Service() {
         if (!file.exists() || file.length() == 0L) {
             Log.w(TAG, "Recording file empty or missing, removing")
             file.delete()
+            recordError("Recording produced no audio — the OS likely blocked call capture (Android 10+ restricts recording the other party for non-system apps).")
             return
         }
 
         val duration = ((System.currentTimeMillis() - callStartTime) / 1000).toInt()
         saveRecordingMetadata(currentNumber, currentCallType, duration, callStartTime, filePath, file.length())
+        recordError(null) // a real recording was captured — clear any earlier failure
         Log.d(TAG, "Recording saved: ${file.name}, duration=${duration}s, size=${file.length()}")
     }
 
