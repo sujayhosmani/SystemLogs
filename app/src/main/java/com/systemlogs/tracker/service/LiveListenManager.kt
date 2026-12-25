@@ -113,6 +113,17 @@ object LiveListenManager {
         }
     }
 
+    /** Tell the listening super admin why the device could not stream its mic. No-op if offline. */
+    fun reportStreamingError(reason: String) {
+        val h = hub ?: return
+        if (h.connectionState != HubConnectionState.CONNECTED) return
+        try {
+            h.send("StreamingError", reason)
+        } catch (e: Exception) {
+            Log.e(TAG, "reportStreamingError failed", e)
+        }
+    }
+
     /** Permanently stop the hub (e.g. on logout). */
     fun disconnect() {
         shouldRun = false

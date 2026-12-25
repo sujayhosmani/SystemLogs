@@ -67,7 +67,18 @@ class LiveListenService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                startAsForeground()
+                try {
+                    startAsForeground()
+                } catch (e: Exception) {
+                    // Android 12+/14 can refuse starting a microphone foreground service from the
+                    // background. Report the exact reason to the listening admin instead of crashing.
+                    Log.e(TAG, "startForeground failed", e)
+                    LiveListenManager.reportStreamingError(
+                        "Microphone service blocked by OS: ${e.message ?: e.javaClass.simpleName}"
+                    )
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 startCapture()
             }
         }
@@ -89,6 +100,7 @@ class LiveListenService : Service() {
         // User opt-out: don't capture if live listen is disabled in Settings.
         if (!com.systemlogs.tracker.util.PreferenceManager(this).isLiveListenEnabled) {
             Log.d(TAG, "Live listen disabled by user; not capturing")
+            LiveListenManager.reportStreamingError("Live Listen is turned off on the device")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
@@ -97,6 +109,7 @@ class LiveListenService : Service() {
         // Conflict guard: the call recorder also uses the mic. If a call is being recorded, yield.
         if (CallRecordingService.isActive) {
             Log.w(TAG, "Call recording active; not starting live listen")
+            LiveListenManager.reportStreamingError("A call is being recorded; the microphone is busy")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
@@ -107,6 +120,7 @@ class LiveListenService : Service() {
         )
         if (minBuf <= 0) {
             Log.e(TAG, "Invalid AudioRecord buffer size: $minBuf")
+            LiveListenManager.reportStreamingError("Audio buffer unavailable on this device")
             stopSelf(); return
         }
         val bufferSize = maxOf(minBuf, FRAME_BYTES * 2)
@@ -118,11 +132,13 @@ class LiveListenService : Service() {
             )
         } catch (e: SecurityException) {
             Log.e(TAG, "RECORD_AUDIO permission missing", e)
+            LiveListenManager.reportStreamingError("RECORD_AUDIO permission denied on the device")
             stopSelf(); return
         }
 
         if (record.state != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "AudioRecord failed to initialize")
+            LiveListenManager.reportStreamingError("Microphone could not be opened (busy or blocked by the OS)")
             record.release(); stopSelf(); return
         }
 
@@ -140,6 +156,7 @@ class LiveListenService : Service() {
                     LiveListenManager.pushAudio(Base64.encodeToString(bytes, Base64.NO_WRAP))
                 } else if (n < 0) {
                     Log.e(TAG, "AudioRecord.read error: $n")
+                    LiveListenManager.reportStreamingError("Microphone stream ended unexpectedly (read error $n)")
                     break
                 }
             }
